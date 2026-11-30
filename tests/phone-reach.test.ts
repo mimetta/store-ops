@@ -111,7 +111,10 @@ check(can(ka, "sales.manual"),
 // Traffic, Membership and Bill by country too — the one place a stale name
 // is worst. So the regression test is now about the DAILY KEY-INS being
 // primary, not about one combined form.
-const dailyKeyIns = ["/records/countries", "/traffic", "/pos-money", "/membership"]
+// Membership & review is GONE: new members come from the CRM now, so a KA
+// no longer keys either count. The table and its rows are kept; only the
+// screen and the asking are removed.
+const dailyKeyIns = ["/records/countries", "/traffic", "/pos-money"]
 for (const href of dailyKeyIns) {
   const reachable = tabbar.find((t) => t.href === href) ?? sidebar.find((e) => e.href === href)
   check(!!reachable && canAny(ka, reachable.needs),

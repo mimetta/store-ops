@@ -88,7 +88,8 @@ await works("Cash",                    "/pos-money", null)
 
 console.log("\n── CUSTOMER ──")
 await works("Customer feedback",   "/feedback", null)
-await works("Membership & review", "/membership", "Membership")
+// Membership & review was removed: new members come from the CRM, so a KA
+// no longer keys either count. The table and its rows are kept.
 // A redirect stub answers 307 and a browser follows it. Asserting a 200
 // here tested the fetch option, not the journey — so follow it and check
 // where it LANDS, which is the thing a trainee experiences.

@@ -155,7 +155,6 @@ const DATA_RECORD_ITEMS: NavItem[] = [
 
 const CUSTOMER_ITEMS: NavItem[] = [
   { label: "Customer feedback",   href: "/feedback",   icon: <Icon d={FEEDBACK_ICON} />, needs: ["feedback.record"] },
-  { label: "Membership & review", href: "/membership", icon: <Icon d={PEOPLE_ICON} />,   needs: ["traffic", "sales.manual"] },
   { label: "Traffic",             href: "/traffic",    icon: <Icon d={UNITS_ICON} />,    needs: ["traffic"] },
 ]
 
