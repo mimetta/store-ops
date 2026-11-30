@@ -101,7 +101,7 @@ export default async function CommissionPage({
     .from("roster_staff")
     .select("id, full_name, nickname, portal_role, branch_name")
   const { data: profRows } = await supabase
-    .from("profiles").select("id, employment_type")
+    .from("profiles").select("id, employment_type").is("removed_at", null)
   const empType = new Map(((profRows ?? []) as {
     id: string; employment_type: string | null
   }[]).map((p) => [p.id, p.employment_type]))

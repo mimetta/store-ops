@@ -52,7 +52,7 @@ export default async function KindnessAssistantPage() {
     .from("profiles")
     .select("id, full_name, nickname, email, branch_id, employment_type, branches!profiles_branch_id_fkey(name)")
     .eq("portal_role", "ka")
-    .order("full_name")
+    .order("full_name").is("removed_at", null)
 
   // Asked for only when it may be seen. RLS would refuse it anyway; not
   // asking keeps the request honest about what the screen is for.

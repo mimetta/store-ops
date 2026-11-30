@@ -77,7 +77,7 @@ export default async function FeedbackPage({
     supabase.from("nationalities").select("code, label").eq("active", true).order("sort_order"),
     supabase.from("profiles")
       .select("id, full_name, nickname, portal_role")
-      .not("portal_role", "in", "(inactive)").order("full_name"),
+      .not("portal_role", "in", "(inactive)").order("full_name").is("removed_at", null),
     supabase.from("customer_feedback")
       .select(`id, happened_on, touchpoint_code, staff_id, statement, sentiment_code,
                outcome_code, barrier_code, product_category_code, customer_type_code,

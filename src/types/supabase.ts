@@ -2673,6 +2673,8 @@ export type Database = {
           line_manager_id: string | null
           nickname: string | null
           portal_role: string | null
+          removed_at: string | null
+          removed_by: string | null
           role: string | null
           role_before_inactive: string | null
           start_date: string | null
@@ -2691,6 +2693,8 @@ export type Database = {
           line_manager_id?: string | null
           nickname?: string | null
           portal_role?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
           role?: string | null
           role_before_inactive?: string | null
           start_date?: string | null
@@ -2709,6 +2713,8 @@ export type Database = {
           line_manager_id?: string | null
           nickname?: string | null
           portal_role?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
           role?: string | null
           role_before_inactive?: string | null
           start_date?: string | null
@@ -2753,6 +2759,27 @@ export type Database = {
           {
             foreignKeyName: "profiles_line_manager_id_fkey"
             columns: ["line_manager_id"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_removed_by_fkey"
+            columns: ["removed_by"]
             isOneToOne: false
             referencedRelation: "staff_details_outstanding"
             referencedColumns: ["id"]
@@ -6236,6 +6263,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      person_footprint: {
+        Args: { p_person: string }
+        Returns: {
+          column_name: string
+          rows_found: number
+          table_name: string
+        }[]
+      }
       post_sales_units: {
         Args: { p_acknowledge_existing?: boolean; p_posting: string }
         Returns: {
@@ -6285,6 +6320,7 @@ export type Database = {
         Args: { p_adjustment: string; p_reason?: string }
         Returns: undefined
       }
+      remove_person: { Args: { p_person: string }; Returns: string }
       request_day_off: {
         Args: { p_dates: string[]; p_reason: string; p_type: string }
         Returns: number

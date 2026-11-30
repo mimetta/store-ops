@@ -43,7 +43,9 @@ export default function TrainingPage() {
     setLoading(true)
     const [sessRes, staffRes] = await Promise.all([
       supabase.from("training_sessions").select("*").order("created_at", { ascending: false }),
-      canManageTraining ? supabase.from("profiles").select("*").order("full_name") : Promise.resolve({ data: [profile] }),
+      canManageTraining
+        ? supabase.from("profiles").select("*").is("removed_at", null).order("full_name")
+        : Promise.resolve({ data: [profile] }),
     ])
     const sessList = (sessRes.data ?? []) as TrainingSession[]
     setSessions(sessList)

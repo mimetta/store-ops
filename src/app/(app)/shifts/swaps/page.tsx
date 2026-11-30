@@ -107,7 +107,7 @@ export default async function SwapsPage({
   ]))
   const { data: nameRows } = people.length
     ? await supabase.from("profiles")
-        .select("id, full_name, nickname").in("id", people)
+        .select("id, full_name, nickname").in("id", people).is("removed_at", null)
     : { data: [] }
   const nameOf = new Map(
     ((nameRows ?? []) as { id: string; full_name: string | null; nickname: string | null }[])

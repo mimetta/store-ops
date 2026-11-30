@@ -150,7 +150,8 @@ export default function LeavePage() {
     const monthEnd = `${monthYear}-${String(lastDay).padStart(2, "0")}`
 
     const [staffRes, schedRes, leaveRes] = await Promise.all([
-      supabase.from("profiles").select("id, full_name, nickname, portal_role, branch_id").eq("branch_id", hrBranch),
+      supabase.from("profiles").select("id, full_name, nickname, portal_role, branch_id")
+        .eq("branch_id", hrBranch).is("removed_at", null),
       supabase.from("work_schedules").select("staff_id, date, shift").eq("branch_id", hrBranch).gte("date", monthStart).lte("date", monthEnd),
       supabase.from("leave_requests").select("staff_id, leave_type, total_days, status").eq("status", "approved").gte("start_date", monthStart).lte("start_date", monthEnd),
     ])

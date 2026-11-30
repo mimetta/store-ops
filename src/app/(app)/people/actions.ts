@@ -199,3 +199,81 @@ export async function invitePerson(input: {
   revalidatePath("/people")
   return { ok: true }
 }
+
+// ── Remove ──────────────────────────────────────────────────────────────────
+
+export interface Footprint { table: string; column: string; rows: number }
+
+/**
+ * What would be lost by deleting this person — before anybody is asked to
+ * confirm.
+ *
+ * Shown in the confirmation, because "Remove" has two very different
+ * outcomes and which one you get depends on a fact nobody can see. A dialog
+ * that says "are you sure?" without saying WHICH thing it is about to do is
+ * a dialog people learn to click through.
+ */
+export async function personFootprint(
+  personId: string
+): Promise<{ ok: true; rows: Footprint[]; total: number } | { ok: false; error: string }> {
+  const supabase = createClient()
+  const { data, error } = await supabase.rpc("person_footprint", { p_person: personId })
+  if (error) return { ok: false, error: error.message }
+  const rows = ((data ?? []) as { table_name: string; column_name: string; rows_found: number }[])
+    .map((r) => ({ table: r.table_name, column: r.column_name, rows: Number(r.rows_found) }))
+  return { ok: true, rows, total: rows.reduce((a, r) => a + r.rows, 0) }
+}
+
+/**
+ * Remove a person: really delete them, or hide them and keep their records.
+ *
+ * The DATABASE decides which, by counting every row that points at them
+ * (098). The application does not guess and does not try the delete and
+ * read the error — 059 made all 62 keys RESTRICT, so the error would name
+ * one constraint when the honest answer is a list.
+ *
+ * ── THE ORDER MATTERS ───────────────────────────────────────────────────
+ *
+ * `profiles.id -> auth.users` is CASCADE, so deleting the AUTH user deletes
+ * the profile. The profile goes first, inside `remove_person`; only if that
+ * returns 'deleted' is the auth user removed. The other order would leave,
+ * on any failure, an account that can still sign in with no profile — which
+ * is precisely the state `071` and `086` exist to prevent.
+ *
+ * If the auth delete then fails, the person is already gone from every
+ * screen and the leftover account cannot sign in to anything, because
+ * `layout.tsx` requires a profile row. That is the safe side to fail on,
+ * and it is reported rather than swallowed.
+ */
+export async function removePerson(
+  personId: string
+): Promise<PeopleResult & { outcome?: "deleted" | "hidden"; kept?: number }> {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { ok: false, error: "Not signed in." }
+  if (user.id === personId) return { ok: false, error: "You cannot remove yourself." }
+
+  const before = await personFootprint(personId)
+  const kept = before.ok ? before.total : undefined
+
+  const { data, error } = await supabase.rpc("remove_person", { p_person: personId })
+  if (error) return { ok: false, error: error.message }
+  const outcome = data as "deleted" | "hidden"
+
+  if (outcome === "deleted") {
+    const admin = createAdminClient()
+    const { error: authErr } = await admin.auth.admin.deleteUser(personId)
+    if (authErr) {
+      // Said out loud, not swallowed. The profile is gone, so they are off
+      // every screen and cannot sign in — but the account still exists and
+      // somebody has to know.
+      return {
+        ok: true, outcome, kept,
+        error: `Removed, but their sign-in account could not be deleted: ${authErr.message}`,
+      }
+    }
+  }
+
+  revalidatePath("/people")
+  return { ok: true, outcome, kept }
+}

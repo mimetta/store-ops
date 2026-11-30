@@ -211,6 +211,12 @@ with artefact(seq, migration, kind, what, present) as (values
   -- refused. "Cannot be detected from here" is coverage; silence is not.
   --   select count(*) from nationalities where active and offer_in_counts;
   --   -- expect 199
+  ('099', '099', 'schema', 'the roster view hides a removed person',
+    (select count(*) from pg_views where schemaname='public'
+      and viewname='roster_staff' and definition like '%removed_at%') = 1),
+  ('098', '098', 'schema', 'Remove: delete if no history, hide if any',
+    (select count(*) from pg_proc
+      where proname in ('person_footprint','remove_person')) = 2),
   ('097', '097', 'schema', 'a machine read leaves a record of having read it',
     (select count(*) from information_schema.tables
       where table_schema='public' and table_name='api_access_log') = 1),

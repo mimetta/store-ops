@@ -64,6 +64,10 @@ export default async function PeoplePage() {
       .from("profiles")
       .select(`id, full_name, nickname, email, portal_role, branch_id,
                employment_type, default_work_days, role_before_inactive, start_date`)
+      // 098: a REMOVED person is hidden from every list. Not the same as
+      // `inactive`, which stays visible here on purpose so a leaver can be
+      // reactivated.
+      .is("removed_at", null)
       .order("full_name"),
     supabase.from("branches").select("id, name").eq("active", true).order("name"),
   ])

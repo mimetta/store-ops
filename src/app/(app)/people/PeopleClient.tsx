@@ -4,7 +4,8 @@ import { useMemo, useState, useTransition } from "react"
 import {
   ASSIGNABLE_ROLES, EMPLOYMENT_TYPES, employmentLabel, roleBadgeClass, roleLabel,
 } from "@/lib/roles"
-import { updatePerson, deactivatePerson, reactivatePerson, invitePerson } from "./actions"
+import { updatePerson, deactivatePerson, reactivatePerson, invitePerson,
+         personFootprint, removePerson, type Footprint } from "./actions"
 
 export interface BranchOption { id: string; name: string }
 
@@ -403,10 +404,108 @@ function PersonDrawer({
                   Deactivate
                 </button>
               )}
+
+              {/* Deactivate stays beside Remove and is the usual answer for
+                  a leaver: reversible, visible, still in the list. Remove is
+                  the other thing — see RemoveBlock. */}
+              {!isSelf && <RemoveBlock person={person} pending={pending} onDone={onClose} />}
             </div>
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+
+/**
+ * The Remove control, with its own two-step confirmation.
+ *
+ * Step one asks the database what this person has done. Step two says what
+ * will happen in those words — "really deleted" or "hidden, N records
+ * kept" — and only then offers the button that does it.
+ *
+ * Two outcomes, and which one you get depends on a fact nobody can see from
+ * the screen. "Are you sure?" with no subject is a dialog people learn to
+ * click through.
+ */
+function RemoveBlock({ person, pending, onDone }: {
+  person: { id: string; full_name: string | null }
+  pending: boolean
+  onDone: () => void
+}) {
+  const [checking, setChecking] = useState(false)
+  const [plan, setPlan] = useState<{ rows: Footprint[]; total: number } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function look() {
+    setChecking(true); setError(null)
+    const r = await personFootprint(person.id)
+    setChecking(false)
+    if (!r.ok) { setError(r.error); return }
+    setPlan({ rows: r.rows, total: r.total })
+  }
+
+  async function go() {
+    setBusy(true); setError(null)
+    const r = await removePerson(person.id)
+    setBusy(false)
+    if (!r.ok) { setError(r.error ?? "Could not remove."); return }
+    // Removed, but with something worth saying — the auth account survived.
+    if (r.error) { setError(r.error); return }
+    onDone()
+  }
+
+  if (!plan) {
+    return (
+      <div className="mt-2">
+        <button onClick={look} disabled={pending || checking}
+                className="btn btn-ghost w-full text-red-70">
+          {checking ? "Checking their records…" : "Remove"}
+        </button>
+        {error && <p className="text-xs text-red-70 mt-1">{error}</p>}
+      </div>
+    )
+  }
+
+  const deleting = plan.total === 0
+  return (
+    <div className="mt-2 rounded-lg border border-sand bg-panel p-3">
+      {deleting ? (
+        <p className="text-[13px] text-ink">
+          <strong className="font-medium">
+            {person.full_name ?? "This person"} has no records.
+          </strong>{" "}
+          Remove really deletes them, including their sign-in. This cannot be undone.
+        </p>
+      ) : (
+        <>
+          <p className="text-[13px] text-ink">
+            <strong className="font-medium">
+              {person.full_name ?? "This person"} has {plan.total}{" "}
+              record{plan.total === 1 ? "" : "s"}.
+            </strong>{" "}
+            Those are kept. They are hidden from every list and lose their role.
+          </p>
+          <ul className="mt-1.5 text-[11px] text-muted">
+            {plan.rows.slice(0, 6).map((r) => (
+              <li key={`${r.table}.${r.column}`}>{r.rows} in {r.table}</li>
+            ))}
+            {plan.rows.length > 6 && <li>…and {plan.rows.length - 6} more</li>}
+          </ul>
+        </>
+      )}
+      <div className="flex gap-2 mt-2.5">
+        <button onClick={go} disabled={busy} className="btn btn-danger flex-1">
+          {busy ? "Removing…" : deleting ? "Delete permanently" : "Hide and keep records"}
+        </button>
+        <button onClick={() => { setPlan(null); setError(null) }}
+                disabled={busy} className="btn btn-ghost">
+          Cancel
+        </button>
+      </div>
+      {error && <p className="text-xs text-red-70 mt-1.5">{error}</p>}
     </div>
   )
 }
