@@ -140,6 +140,7 @@ export default async function SalesImportPage() {
       marks={marks}
       month={month}
       today={today}
+      myBranchId={profile?.branch_id ?? null}
     />
   )
 }

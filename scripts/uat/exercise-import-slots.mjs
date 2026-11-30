@@ -54,6 +54,25 @@ const { data: s } = await sb.auth.getSession()
 const cookie = `sb-${ref}-auth-token=base64-${Buffer.from(JSON.stringify(s.session)).toString("base64")}`
 const page = await (await fetch(`${BASE}/sales/import`, { headers: { cookie } })).text()
 
+console.log("\n── four cards, whoever is looking ──")
+//
+// The reported bug: a manager saw ONE upload box. Two causes, both fixed:
+// the page defaulted to branches[0] — Ecotopia, a consignment shop — and
+// the other three cards were hidden wherever there was no POS. Absence was
+// carrying the message, and "nothing to upload here" and "this does not
+// exist" look identical when a card is simply gone.
+{
+  const fileInputs = (page.match(/type="file"/g) ?? []).length
+  ck(fileInputs >= 3, "three upload controls on screen at a POS branch",
+     `${fileInputs} file input(s)`)
+  const chips = [...page.matchAll(/rounded-full border px-1\.5 py-\[3px\][^>]*>([^<]+)</g)]
+    .map((m) => m[1].trim())
+  ck(chips.length >= 3, "…each card carries its own status", chips.join(" | "))
+  ck(!chips.includes("Matches"),
+     "…and none claims to match before anything was compared",
+     "a card claiming agreement nobody checked is the worst thing here")
+}
+
 console.log("\n── the four slots ──")
 ck(page.includes("Sales by bill"), "1. Sales by bill — the record")
 ck(page.includes("Required"), "…marked required")

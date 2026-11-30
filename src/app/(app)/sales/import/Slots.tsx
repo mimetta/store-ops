@@ -25,7 +25,7 @@
  */
 import { useRef, useState, useTransition } from "react"
 import { compareAgainstAdaPos, type CompareKind, type CompareResult } from "./compare-actions"
-import { ClosedTag, Icon, LOCK_ICON } from "@/components/layout/nav-items"
+import SlotCard, { type SlotStatus } from "@/components/records/SlotCard"
 
 const money = (n: number) =>
   `฿${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -45,11 +45,14 @@ export interface DayMark {
  * first is a gap somebody has to fill, the second has not happened yet. A
  * single "not ticked" would say neither.
  */
-export function UploadChecklist({ month, days, today, branchName }: {
+export function UploadChecklist({ month, days, today, branchName, posBranch }: {
   month: string
   days: DayMark[]
   today: string
   branchName: string
+  /** A consignment shop has no bills to be missing — it says so rather than
+   *  showing thirty amber squares that all mean "this does not apply". */
+  posBranch: boolean
 }) {
   const have = new Map(days.map((d) => [d.date, d.bills]))
   const [y, m] = month.split("-").map(Number)
@@ -67,6 +70,13 @@ export function UploadChecklist({ month, days, today, branchName }: {
         <h2 className="text-[15px] font-medium flex-1 min-w-0">Which days are in</h2>
         <span className="text-xs text-muted">{branchName} · {month}</span>
       </div>
+      {!posBranch ? (
+        <p className="text-[13px] text-muted">
+          {branchName} has no POS, so there are no bills to import and nothing
+          here can be missing. Its units are keyed on Sales by product.
+        </p>
+      ) : (
+      <>
       <p className="text-[13px] text-muted mb-3">
         {totalBills === 0
           ? "No bills imported for this month yet."
@@ -101,16 +111,22 @@ export function UploadChecklist({ month, days, today, branchName }: {
         Filled is imported. Amber is a day that has passed with nothing in.
         Outlined has not happened yet.
       </p>
+      </>
+      )}
     </div>
   )
 }
 
 /** One optional report: read it, say whether it agrees, keep nothing. */
-export function CheckSlot({ kind, title, blurb, branchId }: {
+export function CheckSlot({ n, kind, title, blurb, branchId, posBranch }: {
+  n: number
   kind: CompareKind
   title: string
   blurb: string
   branchId: string
+  /** False at a consignment shop: the report cannot exist, which is a
+   *  status to show rather than a card to hide. */
+  posBranch: boolean
 }) {
   const [busy, start] = useTransition()
   const [result, setResult] = useState<CompareResult | null>(null)
@@ -129,14 +145,30 @@ export function CheckSlot({ kind, title, blurb, branchId }: {
     })
   }
 
-  return (
-    <div className="card card-pad">
-      <div className="flex items-baseline gap-2.5 mb-1 flex-wrap">
-        <h2 className="text-[15px] font-medium flex-1 min-w-0">{title}</h2>
-        <span className="text-[10px] uppercase tracking-wide text-subtle">Optional</span>
-      </div>
-      <p className="text-[13px] text-muted mb-3">{blurb}</p>
+  // The status is the whole point of the card. "matches" is shown ONLY
+  // after a real comparison — never as a default, because a card claiming
+  // agreement nobody checked is the most expensive wrong thing on this
+  // screen.
+  const status: SlotStatus = !posBranch ? "n/a"
+    : !result?.ok ? "missing"
+    : result.agrees ? "matches" : "differs"
+  const detail = result?.ok
+    ? result.agrees
+      ? `AdaPOS ${money(result.theirsTotal ?? 0)} — ours agrees exactly.`
+      : `AdaPOS ${money(result.theirsTotal ?? 0)}, ours ${money(result.oursTotal ?? 0)}. ` +
+        `Difference ${money(result.difference ?? 0)}.`
+    : undefined
 
+  return (
+    <SlotCard n={n} title={title} requirement="Optional" blurb={blurb}
+              status={status} detail={detail}>
+      {!posBranch ? (
+        <p className="text-[13px] text-muted">
+          This branch has no POS, so AdaPOS prints no report for it. Its units
+          are keyed by hand on Sales by product.
+        </p>
+      ) : (
+      <>
       <input
         ref={input}
         type="file"
@@ -196,7 +228,9 @@ export function CheckSlot({ kind, title, blurb, branchId }: {
           </p>
         </div>
       )}
-    </div>
+      </>
+      )}
+    </SlotCard>
   )
 }
 
@@ -207,19 +241,14 @@ export function CheckSlot({ kind, title, blurb, branchId }: {
  * marked with the same padlock and tag as every other closed thing — one
  * vocabulary for "not open yet", or people learn two.
  */
-export function StockSlot() {
+export function StockSlot({ n }: { n: number }) {
   return (
-    <div className="card card-pad opacity-60">
-      <div className="flex items-center gap-2 mb-1 flex-wrap">
-        <span className="text-stone/60"><Icon d={LOCK_ICON} /></span>
-        <h2 className="text-[15px] font-medium flex-1 min-w-0 text-stone/70">Stock on hand</h2>
-        <ClosedTag />
-      </div>
-      <p className="text-[13px] text-stone/60">
-        The stock-on-hand report opens with Warehouse &amp; Logistic. Until then
-        there is nothing here to compare it against — no counts, no movements,
-        no inventory.
-      </p>
-    </div>
+    <SlotCard
+      n={n}
+      title="Stock on hand"
+      requirement={null}
+      blurb="The stock-on-hand report opens with Warehouse & Logistic. Until then there is nothing here to compare it against — no counts, no movements, no inventory."
+      status="closed"
+    />
   )
 }

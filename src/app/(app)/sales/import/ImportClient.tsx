@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react"
 import { UploadChecklist, CheckSlot, StockSlot, type DayMark } from "./Slots"
+import SlotCard from "@/components/records/SlotCard"
 import { useRouter } from "next/navigation"
 import { analyseFile, runImport, type Analysis, type ImportResult } from "./actions"
 import { FIELDS, type ColumnMap } from "@/lib/sales-import/fields"
@@ -30,7 +31,7 @@ const baht = (n: number) =>
   "฿" + Math.round(n).toLocaleString("en-GB")
 
 export default function ImportClient({
-  branches, history, marks, month, today,
+  branches, history, marks, month, today, myBranchId,
 }: {
   branches: ImportBranch[]
   history: PastImport[]
@@ -38,11 +39,24 @@ export default function ImportClient({
   marks: Record<string, DayMark[]>
   month: string
   today: string
+  /** The signed-in person's branch, if they have one. */
+  myBranchId: string | null
 }) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const [branchId, setBranchId] = useState(branches[0].id)
+  // YOUR OWN branch, then one that actually exports from a POS, then
+  // whatever is first.
+  //
+  // `branches[0]` alone is Ecotopia — a consignment shop — so a manager
+  // opened Import on a branch with no POS and saw ONE upload box, with the
+  // payment and product slots and the whole checklist hidden. Reported as
+  // "I still see one upload box", and they were right. Same defect as
+  // resolveScope's "first branch with bills", one screen along.
+  const [branchId, setBranchId] = useState(
+    branches.find((b) => b.id === myBranchId)?.id
+      ?? branches.find((b) => b.posExport)?.id
+      ?? branches[0].id)
   const [file, setFile] = useState<File | null>(null)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [mapping, setMapping] = useState<ColumnMap>({})
@@ -52,6 +66,12 @@ export default function ImportClient({
   const [confirmBranch, setConfirmBranch] = useState(false)
 
   const branch = branches.find((b) => b.id === branchId)!
+  // Whether this branch has bills in for the month, from the SAME derived
+  // marks the checklist draws. One source, so the chip and the calendar can
+  // never disagree.
+  const billMarks = marks[branchId] ?? []
+  const billDays = billMarks.length
+  const billCount = billMarks.reduce((a, d) => a + d.bills, 0)
   const isAdapos = !!analysis?.adapos
   // AdaPOS needs no mapping at all — the layout is known.
   const missing = isAdapos ? [] : FIELDS.filter((f) => f.required && !mapping[f.key])
@@ -128,16 +148,15 @@ export default function ImportClient({
       {/* FIRST, because the question somebody opens this page with is "what
           is missing", not "where do I drop a file". Only at a POS branch —
           a consignment shop has no bills to be missing. */}
-      {branch.posExport && (
-        <div className="mb-3">
-          <UploadChecklist
-            month={month}
-            days={marks[branchId] ?? []}
-            today={today}
-            branchName={branch.name}
-          />
-        </div>
-      )}
+      <div className="mb-3">
+        <UploadChecklist
+          month={month}
+          days={billMarks}
+          today={today}
+          branchName={branch.name}
+          posBranch={branch.posExport}
+        />
+      </div>
 
       {result?.ok && (
         <div className="note note-g mb-3">
@@ -160,12 +179,18 @@ export default function ImportClient({
 
       {/* ── choose a file ────────────────────────────────────────────────── */}
       {!analysis?.ok && (
-        <div className="card card-pad">
-          <h2 className="text-[15px] font-medium mb-1">Sales by bill</h2>
-          <p className="text-[13px] text-muted mb-3">
-            Required. This file is the record — Daily sales, Daily bill, Sales
-            by payment method and Sales by product are all read from it.
-          </p>
+        <SlotCard
+          n={1}
+          title="Sales by bill"
+          requirement="Required"
+          blurb="This file is the record — Daily sales, Daily bill, Sales by payment method and Sales by product are all read from it."
+          status={!branch.posExport ? "n/a" : billDays > 0 ? "uploaded" : "missing"}
+          detail={!branch.posExport
+            ? undefined
+            : billDays > 0
+              ? `${billDays} day${billDays === 1 ? "" : "s"} of ${month} are in, ${billCount.toLocaleString()} bills.`
+              : `Nothing imported for ${month} yet.`}
+        >
 
           <div
             onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
@@ -197,7 +222,7 @@ export default function ImportClient({
                 ? `${branch.name} has a saved mapping (${branch.mappingLabel}). The file is read with it automatically.`
                 : `${branch.name} has no saved mapping. If it is not an AdaPOS export you will match the columns once, then it is reused every month.`}
           </p>
-        </div>
+        </SlotCard>
       )}
 
       {/* ── map the columns ──────────────────────────────────────────────── */}
@@ -361,36 +386,40 @@ export default function ImportClient({
       )}
 
       {/* ── the two optional reports, and the one that is shut ───────────── */}
-      {/*
-          These come AFTER the bill upload on purpose. The bill file is the
-          record and the other two are a second opinion on it — putting a
-          check above the thing it checks invites somebody to upload the
-          payment report and wonder why no figures appeared.
+      {/* ── the other three reports ─────────────────────────────────────
+          After the bill upload on purpose: that file is the record and
+          these are a second opinion on it, and a check placed above the
+          thing it checks invites somebody to upload the payment report and
+          wonder why no figures appeared.
 
-          Only at a POS branch: a consignment shop has no AdaPOS reports at
-          all, and offering a slot for a file that cannot exist is the kind
-          of empty state that reads as broken.
+          ALWAYS SHOWN, even at a branch with no POS. Hiding them there made
+          a manager open Import on a consignment shop and see one upload
+          box with no sign that three others exist — "nothing to upload
+          here" and "this does not exist" look identical when a card is
+          simply absent. The STATUS carries that news instead.
       */}
-      {branch.posExport && (
-        <div className="grid gap-3 mt-3 md:grid-cols-2">
-          <CheckSlot
-            kind="payment"
-            title="Sales by payment method"
-            blurb="Checks Sales by payment method against the POS, method by method.
-                   Read and thrown away — nothing is saved."
-            branchId={branchId}
-          />
-          <CheckSlot
-            kind="product"
-            title="Sales by product"
-            blurb="Checks Sales by product against the POS, SKU by SKU. Expect a
-                   small difference: the POS rounds each bill, we value each line."
-            branchId={branchId}
-          />
-        </div>
-      )}
+      <div className="grid gap-3 mt-3 md:grid-cols-2">
+        <CheckSlot
+          n={2}
+          kind="payment"
+          title="Sales by payment method"
+          blurb="Checks Sales by payment method against the POS, method by method.
+                 Read and thrown away — nothing is saved."
+          branchId={branchId}
+          posBranch={branch.posExport}
+        />
+        <CheckSlot
+          n={3}
+          kind="product"
+          title="Sales by product"
+          blurb="Checks Sales by product against the POS, SKU by SKU. Expect a
+                 small difference: the POS rounds each bill, we value each line."
+          branchId={branchId}
+          posBranch={branch.posExport}
+        />
+      </div>
       <div className="mt-3">
-        <StockSlot />
+        <StockSlot n={4} />
       </div>
 
       {/* ── history ──────────────────────────────────────────────────────── */}
