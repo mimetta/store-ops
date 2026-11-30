@@ -18,6 +18,9 @@ export interface FeedbackInput {
   outcomeCode?: string | null
   barrierCode?: string | null
   categoryCodes?: string[]
+  /** Which scent, if any. Blank means the feedback is not about a scent —
+   *  a real answer, so it is stored as NULL and counted as its own bucket. */
+  scentCode?: string | null
 }
 
 /**
@@ -44,6 +47,7 @@ export async function recordFeedback(input: FeedbackInput): Promise<FeedbackResu
       customer_type_code: input.customerTypeCode || null,
       nationality: input.nationality || null,
       product_category_code: input.productCategoryCode || null,
+      scent_code: input.scentCode || null,
       reason_code: input.reasonCode || null,
       outcome_code: input.outcomeCode || null,
       barrier_code: input.barrierCode || null,

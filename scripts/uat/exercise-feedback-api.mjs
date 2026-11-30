@@ -161,6 +161,42 @@ const branchTotal = Object.values(api.per_branch).reduce((a, v) => a + v, 0)
 ck(branchTotal === api.meta.entries, "per_branch adds up too — nothing dropped",
    `includes "(no branch)": ${"(no branch)" in api.per_branch}`)
 
+console.log("\n── every entry is reachable, a page at a time ──")
+{
+  // The whole point: a Dashboard must be able to see a month, not the end
+  // of one. Walk every page and require the union to be exactly the range.
+  const seen = new Set()
+  let page = 1, pages = 1, guard = 0
+  do {
+    const p = await (await get(`?from=${FROM}&to=${TO}&page=${page}&page_size=7`, KEY)).json()
+    pages = p.meta.pages
+    for (const e of p.entries) seen.add(e.id)
+    // The COUNTS are the whole range on every page, not the page's own.
+    if (page === 1) ck(p.meta.entries === rows.length,
+      "the counts cover the range, not the page", `${p.meta.entries} vs ${rows.length}`)
+    page++
+  } while (page <= pages && ++guard < 50)
+  ck(seen.size === rows.length, "walking the pages sees every entry exactly once",
+     `${seen.size} distinct of ${rows.length}`)
+  ck(guard < 50, "…and the paging terminates", `${pages} page(s)`)
+
+  const bad = await get(`?from=${FROM}&to=${TO}&page=0`, KEY)
+  ck(bad.status === 400, "page 0 is refused, not silently treated as 1", `HTTP ${bad.status}`)
+  const big = await get(`?from=${FROM}&to=${TO}&page_size=99999`, KEY)
+  ck(big.status === 400, "…and an absurd page_size is refused", `HTTP ${big.status}`)
+
+  // Each entry carries the fields Port asked for, by those names.
+  const e = api.entries[0]
+  const want = ["date", "touchpoint", "shop", "product_category", "scent",
+                "feedback_categories", "sentiment", "outcome",
+                "reason_for_not_buying", "statement"]
+  const missing = want.filter((k) => !(k in e))
+  ck(missing.length === 0, "an entry carries every field asked for",
+     missing.length ? `missing: ${missing.join(", ")}` : want.length + " fields")
+  ck("scent" in api.groups, "…and scent is counted too",
+     `${Object.keys(api.groups.scent ?? {}).length} bucket(s)`)
+}
+
 console.log("\n── nobody's name leaves ──")
 const text = JSON.stringify(api)
 const { rows: people } = await db.query(
@@ -175,9 +211,9 @@ for (const p of people) {
 ck(leaked.length === 0, "no staff id, name, nickname or email in the response",
    leaked.length ? leaked.slice(0, 3).join(", ") : `checked ${people.length} people`)
 ck(!/staff_id|recorded_by/.test(text), "…and no staff field names either")
-ck(api.recent.length > 0 && "statement" in api.recent[0],
+ck(api.entries.length > 0 && "statement" in api.entries[0],
    "the customer's own words ARE there — that is the point",
-   `${api.recent.length} recent`)
+   `${api.entries.length} on this page`)
 
 // ── the API must not serve yesterday's answer ────────────────────────────
 //
@@ -196,12 +232,12 @@ console.log("\n── and it is not serving a cached answer ──")
              (select id from profiles where portal_role is not null limit 1))
      returning id`, [FROM])
   const again = await (await get(`?from=${FROM}&to=${TO}`, KEY)).json()
-  const sees = again.recent.some((e) => e.id === b.id)
+  const sees = again.entries.some((e) => e.id === b.id)
   ck(sees, "a row inserted a moment ago is in the very next response",
      sees ? `${again.meta.entries} entries now` : "STALE — the Data Cache is back")
   await db.query(`delete from customer_feedback where id = $1`, [b.id])
   const after = await (await get(`?from=${FROM}&to=${TO}`, KEY)).json()
-  ck(!after.recent.some((e) => e.id === b.id),
+  ck(!after.entries.some((e) => e.id === b.id),
      "…and a row deleted a moment ago is gone from the next one",
      `${after.meta.entries} entries`)
 }

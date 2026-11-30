@@ -47,6 +47,10 @@ const { rows: sen } = await db.query(`select code from feedback_sentiments where
 const { rows: out } = await db.query(`select code from feedback_outcomes where active order by sort_order`)
 const { rows: bar } = await db.query(`select code from feedback_barriers where active order by sort_order`)
 const { rows: cat } = await db.query(`select code from feedback_categories where active order by sort_order`)
+// Scents, so the API's scent tally has something to count. Without them the
+// bucket is only "(unrecorded)" and the assertion is 0 === 0 — the emptiest
+// kind of green, the same mistake category_when_negative made.
+const { rows: scn } = await db.query(`select code from feedback_scents where active order by sort_order`)
 const { rows: [who] } = await db.query(
   `select p.id from profiles p where p.portal_role is not null and p.portal_role <> 'inactive' limit 1`)
 
@@ -64,8 +68,8 @@ for (let i = 0; i < 60; i++) {
     `insert into customer_feedback
        (happened_on, touchpoint_code, staff_id, customer_type_code, nationality,
         product_category_code, reason_code, statement, sentiment_code,
-        outcome_code, barrier_code, recorded_by)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
+        outcome_code, barrier_code, recorded_by, scent_code)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`,
     [date, pick(tps, i).code, who?.id ?? null,
      nullish ? null : pick(cts, i).code,
      nullish ? null : pick(nats, i).code,
@@ -80,7 +84,10 @@ for (let i = 0; i < 60; i++) {
      // nothing. The seed obeys it instead of avoiding those outcomes,
      // because they are the interesting half of the data.
      needsBarrier || i % 5 === 0 ? pick(bar, i).code : null,
-     who?.id ?? null])
+     who?.id ?? null,
+     // Every fourth entry is not about a scent, which is a real answer and
+     // must be countable as its own bucket.
+     i % 4 === 0 ? null : pick(scn, i).code])
   n++
   // Some with two categories, some with none — the count per category must
   // be allowed to exceed the entry count.

@@ -7,7 +7,13 @@ import { recordFeedback } from "./actions"
 export interface Vocab { code: string; label: string }
 /** A feedback category also says what belongs in it, and who reads it (073). */
 export interface CategoryVocab extends Vocab { hint: string | null; owner_name: string | null }
-export interface Touchpoint extends Vocab { kind: "offline" | "online"; branch_id: string | null }
+export interface Touchpoint extends Vocab {
+  kind: "offline" | "online"
+  branch_id: string | null
+  /** A short qualifier shown beside the label, for places whose names look
+   *  alike. Empty today — see 100. */
+  hint?: string | null
+}
 export interface StaffOption { id: string; name: string }
 
 export interface FeedbackRow {
@@ -30,6 +36,7 @@ export interface FeedbackRow {
 interface VocabSet {
   sentiments: Vocab[]; outcomes: Vocab[]; barriers: Vocab[]; categories: CategoryVocab[]
   reasons: Vocab[]; products: Vocab[]; customerTypes: Vocab[]; nationalities: Vocab[]
+  scents: Vocab[]
 }
 
 /** Outcomes that make "why not" a required field — mirrors 067's CHECK. */
@@ -91,6 +98,7 @@ function RecordTab({
   const [touchpoint, setTouchpoint] = useState(me.touchpointCode)
   const [staffId, setStaffId] = useState(me.id)
   const [product, setProduct] = useState("")
+  const [scent, setScent] = useState("")
   const [sentiment, setSentiment] = useState("")
   const [statement, setStatement] = useState("")
 
@@ -110,7 +118,20 @@ function RecordTab({
   // field the person cannot see.
   const barrierRequired = NEEDS_A_REASON.includes(outcome)
 
-  const offline = touchpoints.filter((t) => t.kind === "offline")
+  // Offline splits in TWO, and the split is a fact the data already holds:
+  // a touchpoint either points at a Store Ops shop or it does not.
+  //
+  // This is what keeps `Lofteyes` (our shop) away from `Loft eyes Thong Lor`
+  // (not ours) in a list where they would otherwise sit next to each other
+  // and read as the same place. Derived, not described — nobody had to
+  // invent what either place is.
+  //
+  // It does NOT separate `DCP` from `Comma And - DCP`: neither is a shop, so
+  // both are under "Other places" and only their labels tell them apart.
+  // `feedback_touchpoints.hint` exists for that and is empty until somebody
+  // says what distinguishes them.
+  const ourShops = touchpoints.filter((t) => t.kind === "offline" && t.branch_id)
+  const elsewhere = touchpoints.filter((t) => t.kind === "offline" && !t.branch_id)
   const online = touchpoints.filter((t) => t.kind === "online")
 
   function submit() {
@@ -128,7 +149,7 @@ function RecordTab({
         happenedOn: date, touchpointCode: touchpoint, staffId, statement,
         sentimentCode: sentiment, customerTypeCode: customerType, nationality,
         productCategoryCode: product, reasonCode: reason, outcomeCode: outcome,
-        barrierCode: barrier, categoryCodes: categories,
+        barrierCode: barrier, categoryCodes: categories, scentCode: scent,
       })
       if (!r.ok) return setMsg({ tone: "err", text: r.error ?? "Did not save." })
       setMsg({ tone: "ok", text: r.error ?? "Saved." })
@@ -156,8 +177,19 @@ function RecordTab({
             <select value={touchpoint} onChange={(e) => setTouchpoint(e.target.value)}
                     className="input-field">
               <option value="">— choose —</option>
-              <optgroup label="In person">
-                {offline.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
+              <optgroup label="Our shops">
+                {ourShops.map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {t.label}{t.hint ? ` — ${t.hint}` : ""}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Other places, in person">
+                {elsewhere.map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {t.label}{t.hint ? ` — ${t.hint}` : ""}
+                  </option>
+                ))}
               </optgroup>
               <optgroup label="Online">
                 {online.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
@@ -166,12 +198,27 @@ function RecordTab({
           </Field>
         </div>
 
+        {/* Scent sits beside Product, not inside "Add detail".
+            It is OPTIONAL but it is not obscure — a diffuser conversation is
+            usually about a scent, and a field nobody opens is a field nobody
+            fills. Blank MEANS something here ("not about a scent"), so the
+            empty option says that rather than "—", which reads as
+            unanswered. */}
+        <div className="grid grid-cols-2 gap-3">
         <Field label="Product they asked about">
           <select value={product} onChange={(e) => setProduct(e.target.value)} className="input-field">
             <option value="">— not known —</option>
             {vocab.products.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
           </select>
         </Field>
+
+        <Field label="Scent">
+          <select value={scent} onChange={(e) => setScent(e.target.value)} className="input-field">
+            <option value="">Not about a scent</option>
+            {vocab.scents.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}
+          </select>
+        </Field>
+        </div>
 
         <Field label="How did they seem?">
           <div className="flex gap-2">
@@ -195,6 +242,14 @@ function RecordTab({
           <textarea value={statement} onChange={(e) => setStatement(e.target.value)} rows={4}
                     placeholder="Their words, not a summary"
                     className="input-field resize-y min-h-[88px]" />
+          {/* Under the box, not above it, and not a placeholder: a
+              placeholder disappears the moment anybody starts typing, which
+              is exactly when this matters. These words leave the building —
+              the Dashboard app reads them over the API — so the one rule
+              about them belongs where they are written. */}
+          <p className="text-[11px] text-subtle mt-1">
+            Do not write customer names or contact details.
+          </p>
         </Field>
 
         <button type="button" onClick={() => setDetailOpen((v) => !v)}

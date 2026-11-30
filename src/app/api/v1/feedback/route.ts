@@ -6,7 +6,11 @@ import { API_KEY_HEADER, checkApiKey } from "@/lib/api-keys"
  * GET /api/v1/feedback — customer feedback, read-only, for the Dashboard app.
  *
  *   curl -H "x-api-key: <secret>" \
- *     "https://<host>/api/v1/feedback?from=2026-09-01&to=2026-10-31&branch=talat_noi"
+ *     "https://<host>/api/v1/feedback?from=2026-09-01&to=2026-10-31&page=1&page_size=200"
+ *
+ * `from` and `to` are required. `branch` is a touchpoint code and is
+ * optional. `page` is 1-based; `page_size` defaults to 200 and tops out at
+ * 1000. The COUNTS always cover the whole range — only `entries` is paged.
  *
  * ── WHAT A PAST DATE CAN AND CANNOT TELL YOU ──────────────────────────────
  *
@@ -76,7 +80,34 @@ import { API_KEY_HEADER, checkApiKey } from "@/lib/api-keys"
 export const dynamic = "force-dynamic"
 
 const MAX_DAYS = 400
-const MAX_ENTRIES = 200
+
+/**
+ * Paging.
+ *
+ * The first version returned only the 200 most recent entries and said so
+ * in `recent_capped_at`. Honest, and not what a Dashboard needs: it cannot
+ * show a month it can only see the end of. Now EVERY entry in the range is
+ * reachable, a page at a time.
+ *
+ * `page` is 1-based because that is what a reader counts in, and the
+ * response says `pages` so a caller knows when to stop rather than having
+ * to ask for one more and get an empty list.
+ */
+const DEFAULT_PAGE_SIZE = 200
+const MAX_PAGE_SIZE = 1000
+
+/**
+ * The counts cover the WHOLE range, not the page — a per-page tally would
+ * be meaningless. So every row in the range is read, in chunks, because
+ * PostgREST caps a single response at 1000 rows and a range with more than
+ * that would otherwise be silently truncated and look complete.
+ *
+ * The cap below is a REFUSAL, not a truncation. 400 days of feedback is
+ * already far more than anybody asks for, and answering "that is too much"
+ * is better than answering with a number that is quietly wrong.
+ */
+const CHUNK = 1000
+const HARD_CAP = 20_000
 
 type Row = {
   id: string
@@ -89,6 +120,7 @@ type Row = {
   sentiment_code: string | null
   outcome_code: string | null
   barrier_code: string | null
+  scent_code: string | null
   statement: string | null
   customer_feedback_categories: { category_code: string }[] | null
 }
@@ -183,6 +215,23 @@ export async function GET(request: Request) {
     await log({ ok: false, refused: "from after to", key_name: check.name })
     return NextResponse.json({ error: "from is after to." }, { status: 400 })
   }
+  // ── paging ──────────────────────────────────────────────────────────────
+  // A bad page number is a 400, not a silent 1. Asking for page 0 and
+  // getting page 1 is how a caller loops for ever without noticing.
+  const rawPage = url.searchParams.get("page")
+  const rawSize = url.searchParams.get("page_size")
+  const page = rawPage === null ? 1 : Number(rawPage)
+  const pageSize = rawSize === null ? DEFAULT_PAGE_SIZE : Number(rawSize)
+  if (!Number.isInteger(page) || page < 1) {
+    await log({ ok: false, refused: "bad page", key_name: check.name })
+    return NextResponse.json({ error: "page must be a whole number, 1 or more." }, { status: 400 })
+  }
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
+    await log({ ok: false, refused: "bad page_size", key_name: check.name })
+    return NextResponse.json(
+      { error: `page_size must be between 1 and ${MAX_PAGE_SIZE}.` }, { status: 400 })
+  }
+
   const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1
   if (days > MAX_DAYS) {
     await log({ ok: false, refused: "range too long", key_name: check.name })
@@ -220,22 +269,43 @@ export async function GET(request: Request) {
   //
   // staff_id and recorded_by are NOT in this list. Not selected, rather than
   // selected and stripped: a strip is one forgotten field away from a leak.
-  let q = db.from("customer_feedback")
-    .select(`id, happened_on, touchpoint_code, customer_type_code, nationality,
-             product_category_code, reason_code, sentiment_code, outcome_code,
-             barrier_code, statement,
-             customer_feedback_categories ( category_code )`)
-    .gte("happened_on", from)
-    .lte("happened_on", to)
-    .order("happened_on", { ascending: false })
-  if (branch) q = q.eq("touchpoint_code", branch)
+  // Read in CHUNKS. PostgREST answers at most 1000 rows, and a month with
+  // more than that would come back short with nothing saying so — the
+  // silent-truncation failure this project has a standing rule against.
+  // `id` is the tie-break so the order is total: ordering by date alone,
+  // two entries on the same day can swap between pages and one is seen
+  // twice while another is never seen at all.
+  const rows: Row[] = []
+  for (let offset = 0; ; offset += CHUNK) {
+    let q = db.from("customer_feedback")
+      .select(`id, happened_on, touchpoint_code, customer_type_code, nationality,
+               product_category_code, reason_code, sentiment_code, outcome_code,
+               barrier_code, scent_code, statement,
+               customer_feedback_categories ( category_code )`)
+      .gte("happened_on", from)
+      .lte("happened_on", to)
+      .order("happened_on", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + CHUNK - 1)
+    if (branch) q = q.eq("touchpoint_code", branch)
 
-  const { data, error } = await q
-  if (error) {
-    await log({ ok: false, refused: "read failed", key_name: check.name })
-    return NextResponse.json({ error: "Could not read feedback." }, { status: 500 })
+    const { data, error } = await q
+    if (error) {
+      await log({ ok: false, refused: "read failed", key_name: check.name })
+      return NextResponse.json({ error: "Could not read feedback." }, { status: 500 })
+    }
+    const batch = (data ?? []) as unknown as Row[]
+    rows.push(...batch)
+    if (batch.length < CHUNK) break
+    if (rows.length >= HARD_CAP) {
+      // REFUSE, do not truncate. A short answer that looks complete is the
+      // worst outcome for a figure somebody reports upwards.
+      await log({ ok: false, refused: "too many rows", key_name: check.name })
+      return NextResponse.json({
+        error: `That range holds more than ${HARD_CAP} entries. Ask for a shorter one.`,
+      }, { status: 400 })
+    }
   }
-  const rows = (data ?? []) as unknown as Row[]
   const cats = (r: Row) => (r.customer_feedback_categories ?? []).map((c) => c.category_code)
 
   const perDay = new Map<string, number>()
@@ -252,6 +322,9 @@ export async function GET(request: Request) {
       from, to,
       branch: branch ?? null,
       entries: rows.length,
+      page,
+      page_size: pageSize,
+      pages: Math.max(1, Math.ceil(rows.length / pageSize)),
       generated_at: new Date().toISOString(),
       // Said here so a reader of the JSON does not have to find the source.
       history: {
@@ -279,6 +352,10 @@ export async function GET(request: Request) {
       sentiment: tally(rows, (r) => [r.sentiment_code]),
       outcome: tally(rows, (r) => [r.outcome_code]),
       barrier: tally(rows, (r) => [r.barrier_code]),
+      // Blank is a real answer here — "not about a scent" — so it is
+      // counted under "(unrecorded)" rather than dropped, and the totals
+      // still add up to the number of entries.
+      scent: tally(rows, (r) => [r.scent_code]),
       // MANY per entry — an entry filed under two categories adds one to
       // each, so this total can exceed meta.entries. That is the screen's
       // arithmetic, not a mistake.
@@ -295,25 +372,32 @@ export async function GET(request: Request) {
       positive: rows.filter((r) => r.sentiment_code === "positive").length,
       negative: rows.filter((r) => r.sentiment_code === "negative").length,
     },
-    // Newest first, capped. The cap is DECLARED in meta rather than silently
-    // applied — a truncation nobody mentions reads as "that is all there is".
-    recent: rows.slice(0, MAX_ENTRIES).map((r) => ({
+    // ONE PAGE of entries, newest first. Every entry in the range is
+    // reachable by asking for the next page; `meta.pages` says how many
+    // there are, so a caller stops rather than probing for an empty one.
+    //
+    // `shop` is the branch the touchpoint belongs to TODAY, and is null for
+    // a place that is not one of ours — the online channels, and the five
+    // added in 100. Null is reported rather than dropped.
+    entries: rows.slice((page - 1) * pageSize, page * pageSize).map((r) => ({
       id: r.id,
-      happened_on: r.happened_on,
+      date: r.happened_on,
       touchpoint: r.touchpoint_code,
-      branch: tpBranch.get(r.touchpoint_code) ?? null,
+      shop: tpBranch.get(r.touchpoint_code) ?? null,
       customer_type: r.customer_type_code,
       nationality: r.nationality,
       product_category: r.product_category_code,
-      reason: r.reason_code,
+      scent: r.scent_code,
+      feedback_categories: cats(r),
       sentiment: r.sentiment_code,
       outcome: r.outcome_code,
-      barrier: r.barrier_code,
-      categories: cats(r),
+      // Named as Port asked. `barrier_code` is what 067 calls it and what
+      // the counts are keyed by; this is the same value under the name the
+      // question was asked in.
+      reason_for_not_buying: r.barrier_code,
+      reason: r.reason_code,
       statement: r.statement,
     })),
-    recent_capped_at: MAX_ENTRIES,
-    recent_truncated: rows.length > MAX_ENTRIES,
   }
 
   await log({ ok: true, key_name: check.name, rows_returned: rows.length })

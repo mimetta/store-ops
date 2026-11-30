@@ -606,6 +606,7 @@ export type Database = {
           product_category_code: string | null
           reason_code: string | null
           recorded_by: string
+          scent_code: string | null
           sentiment_code: string
           staff_id: string
           statement: string
@@ -623,6 +624,7 @@ export type Database = {
           product_category_code?: string | null
           reason_code?: string | null
           recorded_by: string
+          scent_code?: string | null
           sentiment_code: string
           staff_id: string
           statement: string
@@ -640,6 +642,7 @@ export type Database = {
           product_category_code?: string | null
           reason_code?: string | null
           recorded_by?: string
+          scent_code?: string | null
           sentiment_code?: string
           staff_id?: string
           statement?: string
@@ -709,6 +712,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staff_details_outstanding"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_feedback_scent_code_fkey"
+            columns: ["scent_code"]
+            isOneToOne: false
+            referencedRelation: "feedback_scents"
+            referencedColumns: ["code"]
           },
           {
             foreignKeyName: "customer_feedback_sentiment_code_fkey"
@@ -1483,6 +1493,27 @@ export type Database = {
         }
         Relationships: []
       }
+      feedback_scents: {
+        Row: {
+          active: boolean
+          code: string
+          label: string
+          sort_order: number
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          label: string
+          sort_order?: number
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          label?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
       feedback_sentiments: {
         Row: {
           active: boolean
@@ -1509,6 +1540,7 @@ export type Database = {
           active: boolean
           branch_id: string | null
           code: string
+          hint: string | null
           kind: string
           label: string
           sort_order: number
@@ -1517,6 +1549,7 @@ export type Database = {
           active?: boolean
           branch_id?: string | null
           code: string
+          hint?: string | null
           kind: string
           label: string
           sort_order?: number
@@ -1525,6 +1558,7 @@ export type Database = {
           active?: boolean
           branch_id?: string | null
           code?: string
+          hint?: string | null
           kind?: string
           label?: string
           sort_order?: number

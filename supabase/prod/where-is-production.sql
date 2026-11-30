@@ -211,6 +211,12 @@ with artefact(seq, migration, kind, what, present) as (values
   -- refused. "Cannot be detected from here" is coverage; silence is not.
   --   select count(*) from nationalities where active and offer_in_counts;
   --   -- expect 199
+  ('100', '100', 'schema', 'scent, five categories, five places',
+    (select count(*) from information_schema.tables
+      where table_schema='public' and table_name='feedback_scents') = 1
+    and (select count(*) from feedback_touchpoints
+          where code in ('loft_eyes_thong_lor','comma_and_dcp','central_world',
+                         'unusual_and_friend','warehouse_30_6')) = 5),
   ('099', '099', 'schema', 'the roster view hides a removed person',
     (select count(*) from pg_views where schemaname='public'
       and viewname='roster_staff' and definition like '%removed_at%') = 1),
