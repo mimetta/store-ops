@@ -211,6 +211,9 @@ with artefact(seq, migration, kind, what, present) as (values
   -- refused. "Cannot be detected from here" is coverage; silence is not.
   --   select count(*) from nationalities where active and offer_in_counts;
   --   -- expect 199
+  ('101', '101', 'data',   'three categories name both owners, DCP is shut',
+    (select count(*) from feedback_categories where owner_name = 'Pimchi & Pimcha') = 3
+    and (select not active from feedback_touchpoints where code = 'dcp')),
   ('100', '100', 'schema', 'scent, five categories, five places',
     (select count(*) from information_schema.tables
       where table_schema='public' and table_name='feedback_scents') = 1

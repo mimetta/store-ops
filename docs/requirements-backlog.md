@@ -304,3 +304,46 @@ So the shape is settled:
   (pg_cron, a Vercel cron route, or an Edge Function) is a decision to make
   when it is built, and whichever is chosen needs to be observable, because a
   deletion job that silently stops looks exactly like one that is working.
+
+## Stock above its maximum — decided, not built
+
+**Decision (2026-11-30):** alert and highlight in colour when stock is above
+a maximum. **Not built now. Build it when Warehouse & Logistic opens.**
+
+### Why not now, when the setting has an obvious home
+
+`product_reorder_points` already holds `reorder_point` — a MINIMUM, per
+product per warehouse — and Setting → Stock level is where it is keyed. A
+`max_level` column beside it would fit perfectly, and the Stock level page
+would need one more input.
+
+That is exactly why it is tempting, and it is still wrong today. The maximum
+is only meaningful next to the alert, and the alert lives on Inventory and
+Stock reports, which are closed for this stage. Shipping the field alone
+asks somebody to fill a number for 735 products and see nothing happen —
+which is the *collected, stored, never read* shape this project already has
+a section about, built on purpose rather than by accident.
+
+There is a second cost: a maximum filled in months before anything reads it
+is a maximum nobody re-checked against how the shop actually sells. It would
+arrive stale on the day it first mattered.
+
+### What to build, when Warehouse opens
+
+1. `max_level integer check (max_level is null or max_level >= 0)` on
+   `product_reorder_points`, with
+   `check (max_level is null or reorder_point is null or max_level >= reorder_point)`
+   — a maximum below the minimum is a typo every time.
+2. **No default.** `040` and `060` are the record of what a default does
+   here: `reorder_threshold DEFAULT 20` made the Low stock report answer
+   "fewer than 20" while appearing to answer "below what this product
+   needs", and all 735 products carried a figure nobody chose. A NULL
+   maximum means "nobody has said", and the alert must stay silent for it.
+3. One more input on Setting → Stock level, beside the reorder point.
+4. On Inventory and Stock reports: `quantity > max_level` highlighted in the
+   attention colour, with the figure and the maximum both shown. Colour
+   alone is not the alert — somebody will print it in black and white, and
+   some people cannot tell the two colours apart.
+5. Three states, not two: **under the minimum**, **over the maximum**, and
+   **no maximum set**. The third must read differently from "within range",
+   or an unfilled product looks checked.
