@@ -150,7 +150,6 @@ const DATA_RECORD_ITEMS: NavItem[] = [
   { label: "Key in the day", href: "/records/day", icon: <Icon d={MONEY_ICON} />, needs: ["sales.manual"] },
   { label: "Daily sales",  href: "/records/sales",    icon: <Icon d={DASH_ICON} />,   needs: ["bills"] },
   { label: "Daily bill",   href: "/records/bills",    icon: <Icon d={LEAVE_ICON} />,  needs: ["bills"] },
-  { label: "Sales by payment method", href: "/records/payments", icon: <Icon d={MONEY_ICON} />, needs: ["bills"] },
   // Sales by product is also where a branch with NO POS keys its units —
   // B3 moved that entry here and removed the separate "Units sold" item.
   // One screen per subject: this one is "what sold, and how much of it",

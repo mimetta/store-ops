@@ -81,10 +81,11 @@ console.log("\n── DATA RECORD, as a Talat Noi trainee ──")
 await works("Import",                  "/sales/import", null)
 await works("Daily sales",             `/records/sales?${OCT}`, "134,919.00")
 await works("Daily bill",              `/records/bills?${OCT}`, "Daily bill")
-await works("Sales by payment method", `/records/payments?${OCT}`, "134,919.00")
+// Sales by payment method is RETIRED (step 3a). The figures it showed are
+// still read by Cash, which reconciles a counted drawer against them.
+await works("Cash reads the payment figures", "/pos-money", null)
 await works("Sales by product",        `/records/products?${OCT}`, "134,918.50")
 await works("Bill by country",         "/records/countries", "Bill by country")
-await works("Cash",                    "/pos-money", null)
 
 console.log("\n── CUSTOMER ──")
 await works("Customer feedback",   "/feedback", null)

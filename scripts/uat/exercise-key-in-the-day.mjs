@@ -246,6 +246,24 @@ console.log("\n── a KA reaches it, and the old entries point here ──")
     { headers: { cookie: ka2.cookie } })).text()
   ck(day.includes("Siam Discovery"), "…and the page opens on THEIR shop",
      "not whichever shop sorts first")
+
+  // THE DECISION, GUARDED. Shops with no AdaPOS file never give a VIP
+  // discount, so this page has no VIP field and must not grow one. A note
+  // in a document does not stop anybody; a failing test does.
+  //
+  // Matched on the input's id and aria-label rather than the word "VIP",
+  // which legitimately appears in the sentence explaining that an existing
+  // VIP figure is left alone.
+  const vipFieldRe = /<input[^>]*\bid="vip"/i
+  ck(!vipFieldRe.test(day) && !/aria-label="[^"]*VIP/i.test(day),
+     "there is NO VIP field on the page, and must not be",
+     "decided 2026-12-01: these shops do not give VIP discounts")
+  // The control. "No VIP field" is also what a broken regex says, and what
+  // a page that failed to render says. The SAME pattern shape is run
+  // against the field that IS there, so the absence above means something.
+  ck(/<input[^>]*\bid="total"/i.test(day),
+     "…and the same test finds the takings field, so it can see fields",
+     "the absence above is evidence, not a silent pass")
   await ka2.sb.auth.signOut()
 
   // THE CONTROL. A KA at a shop that HAS a till must not be offered the

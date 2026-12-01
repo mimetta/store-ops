@@ -2166,6 +2166,40 @@ and the only one with its own handling rule:
 - Overtime stores the **multiplier that was applied**, not a rule to re-derive
   it. A rule change must not silently rewrite last month's approved overtime.
 
+## A shop with no AdaPOS file never gives a VIP discount
+
+**DECIDED 2026-12-01, by the owner, and it is a business fact — not
+something derivable from the data.** The five shops with no till of ours
+(Ecotopia, Gaysorn, Lofteyes, Siam Discovery, Vanich House) do not give VIP
+discounts at all.
+
+So **Key in the day has no VIP field, and must not grow one.** The page keys
+what the shop took, how many sales, and what each new product did. Adding a
+VIP box there would be collecting a number that is always zero, and a field
+that is always zero is one somebody eventually fills in wrongly.
+
+This does NOT contradict `069`, which added `daily_sales_value.vip_sales`
+because VIP at hand-keyed branches was hardcoded to 0 and their whole VIP
+turnover sat in the commission pool. That migration was right about the
+MECHANISM — there was nowhere to record it — and the business answer has
+since been given: at these shops there is nothing to record.
+
+Three consequences worth knowing before anybody changes this:
+
+- `vip_sales` is **NOT NULL**, so `save_keyed_sales_day` leaves the column
+  out of its UPDATE entirely rather than writing 0. Naming it would erase a
+  figure already recorded, and commission SUBTRACTS VIP from the pool — that
+  is somebody's pay. `exercise-key-in-the-day.mjs` asserts both halves: an
+  existing VIP figure survives a re-key, and the page renders no VIP input.
+- The old Daily sales money card DID offer a VIP box for these shops. It is
+  gone with the card. Any non-zero `vip_sales` already on a no-POS shop
+  predates this decision and is **not** corrected automatically — correcting
+  history silently is how a figure nobody recognises ends up in a pool.
+- At a POS shop VIP bills are excluded from the pool entirely. At these
+  shops every baht counts, because the keyed figure is money actually
+  received, already after any discount. That asymmetry is deliberate and is
+  what step 3(c) revisits.
+
 ## Rules that are not negotiable
 
 - **Counts are immutable.** A counted line cannot be recounted; "finish later"
