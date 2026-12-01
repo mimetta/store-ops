@@ -30,7 +30,8 @@
 import type { ReactNode } from "react"
 import { ClosedTag, Icon, LOCK_ICON } from "@/components/layout/nav-items"
 
-export type SlotStatus = "missing" | "uploaded" | "matches" | "differs" | "n/a" | "closed"
+export type SlotStatus =
+  | "missing" | "uploaded" | "matches" | "differs" | "n/a" | "closed" | "not-yours"
 
 const CHIP: Record<SlotStatus, { label: string; cls: string }> = {
   missing:  { label: "Not uploaded", cls: "border-amber-30 text-amber-70 bg-amber-50" },
@@ -39,6 +40,11 @@ const CHIP: Record<SlotStatus, { label: string; cls: string }> = {
   differs:  { label: "Differs",      cls: "border-amber-30 text-amber-70 bg-amber-50" },
   "n/a":    { label: "No POS here",  cls: "border-sand text-subtle bg-panel" },
   closed:   { label: "",             cls: "" },
+  // NOT the same as `closed`, and the difference is the whole reason it
+  // exists. `closed` draws a padlock and means "this is not built yet";
+  // using it for a permission would tell a KA the feature does not exist.
+  // This one means "it is built, it is somebody else's job".
+  "not-yours": { label: "Admin or manager", cls: "border-sand text-subtle bg-panel" },
 }
 
 export default function SlotCard({

@@ -211,6 +211,13 @@ with artefact(seq, migration, kind, what, present) as (values
   -- refused. "Cannot be detected from here" is coverage; silence is not.
   --   select count(*) from nationalities where active and offer_in_counts;
   --   -- expect 199
+  -- Detected from the CHECK's own text, which is the only catalogue trace
+  -- a widened constraint leaves. A row holding source='adapos' would be a
+  -- fact about today's data, not about whether the migration ran.
+  ('105', '105', 'schema', 'a product may say it came from an AdaPOS file',
+    (select pg_get_constraintdef(oid) like '%adapos%' from pg_constraint
+      where conrelid = 'public.products'::regclass
+        and conname = 'products_source_check')),
   ('104', '104', 'schema', 'an adopted sale moves stock too',
     (select count(*) from information_schema.columns
       where table_schema='public' and table_name='stock_movements'

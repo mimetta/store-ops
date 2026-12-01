@@ -130,3 +130,162 @@ export function parseProductReport(rows: unknown[][]): ParsedReport {
   const units = [...byKey.values()].reduce((a, v) => a + v.units, 0)
   return { ok: true, ...range, branchCode: readBranchCode(rows), byKey, total, units, rows: body.length }
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * Stock on hand — read for the PRODUCT LIST, never for the quantities.
+ *
+ * ── WHY THIS ONE DOES NOT COMPACT ─────────────────────────────────────────
+ *
+ * Every other parser here compacts the row and asserts the field count, and
+ * the header above explains why. **This report is the case where that is
+ * wrong**, and it is wrong in the direction that produces a number rather
+ * than an error.
+ *
+ * The hole in the payment and product reports is in the same place on every
+ * row — a column that does not apply to the report at all. Here the hole is
+ * `ชื่อยี่ห้อ` (brand), which is filled for the Onest products and EMPTY for
+ * the merchandise. So compacting gives 8 fields for a branded row and 7 for
+ * an unbranded one, and a fixed index lands on a different column depending
+ * on the row. Measured against the real export: index 6 is the selling price
+ * on an Onest row and the QUANTITY on `GE-CAP-COTTON-GREEN`. Loading 0 as
+ * the price of a ฿790 cap is exactly the silent, plausible wrong number this
+ * project keeps finding in commission inputs.
+ *
+ * So the columns are found by their HEADER LABEL and read by that index on
+ * every row. A renamed or missing column is then a refusal naming the label
+ * it could not find, rather than a column quietly standing in for another.
+ *
+ * ── QUANTITIES ARE DELIBERATELY NOT RETURNED ──────────────────────────────
+ *
+ * The file holds `จำนวนคงเหลือ` and it is not parsed into the result. Our
+ * stock comes from our own counts and movements; Warehouse is closed. A
+ * loader that happened to carry AdaPOS's quantities in its return value is
+ * one careless line away from writing them, so the number never enters the
+ * program at all.
+ */
+export interface StockListItem {
+  sku: string
+  /** AdaPOS's name, trimmed. Never blank — a row without one is skipped. */
+  name: string
+  /** `ราคาขาย`. Null when the cell is empty or not a number. */
+  price: number | null
+}
+
+export interface StockListReport {
+  ok: boolean
+  error?: string
+  branchCode?: string | null
+  items?: StockListItem[]
+  /** Rows that looked like products and could not be used, with the reason. */
+  skipped?: { sku: string; why: string }[]
+  /** A SKU the file gives two different names or prices for. */
+  conflicts?: { sku: string; field: "name" | "price"; values: string[] }[]
+}
+
+/** The labels this report is required to have, and what we call them. */
+const SOH_COLS = {
+  sku: "รหัสสินค้า",      // รหัสสินค้า
+  name: "ชื่อสินค้า",      // ชื่อสินค้า
+  price: "ราคาขาย",                        // ราคาขาย
+} as const
+
+/** `จำนวนรวม` — the totals row at the foot, which is not a product. */
+const SOH_TOTAL = "จำนวนรวม"
+
+export function parseStockOnHand(rows: unknown[][]): StockListReport {
+  // The header row is the one carrying the product-code label. Found by
+  // content rather than at a fixed offset: the company address block above
+  // it is four lines today and nothing promises it stays four.
+  const h = rows.findIndex((r) =>
+    r.some((c) => typeof c === "string" && c.trim() === SOH_COLS.sku))
+  if (h < 0) {
+    return { ok: false, error:
+      "This is not the stock-on-hand report — no product-code column in it." }
+  }
+
+  const at: Record<keyof typeof SOH_COLS, number> = { sku: -1, name: -1, price: -1 }
+  rows[h].forEach((c, i) => {
+    if (typeof c !== "string") return
+    const t = c.trim()
+    for (const k of Object.keys(SOH_COLS) as (keyof typeof SOH_COLS)[]) {
+      if (t === SOH_COLS[k] && at[k] < 0) at[k] = i
+    }
+  })
+  const lost = (Object.keys(at) as (keyof typeof at)[]).filter((k) => at[k] < 0)
+  if (lost.length) {
+    return { ok: false, error:
+      `The stock-on-hand report is missing ${lost.length} column` +
+      `${lost.length > 1 ? "s" : ""}: ${lost.map((k) => SOH_COLS[k]).join(", ")}. ` +
+      `Nothing was read rather than read from the wrong column.` }
+  }
+
+  // One entry per SKU, remembering every distinct name and price seen so a
+  // file covering several branches cannot silently take the last one.
+  const seen = new Map<string, { names: Set<string>; prices: Set<number>; blank: boolean }>()
+  const skipped: { sku: string; why: string }[] = []
+
+  for (const r of rows.slice(h + 1)) {
+    const rawSku = r[at.sku]
+    if (typeof rawSku !== "string") continue
+    const sku = rawSku.trim()
+    if (!sku || sku === SOH_TOTAL) continue
+
+    const name = typeof r[at.name] === "string" ? (r[at.name] as string).trim() : ""
+    const rawPrice = r[at.price]
+    const price = typeof rawPrice === "number" && Number.isFinite(rawPrice)
+      ? baht(rawPrice) : null
+
+    if (!name) {
+      // Two different things reach here and only one is a finding.
+      //
+      // The foot of the report carries `เงื่อนไขอื่นๆในรายงาน` and
+      // `จากสาขา : …` in the code column with every other column empty.
+      // Those are not products that failed; they are not products. Listing
+      // them as skipped puts two permanent entries in front of somebody on
+      // every single load, and a warning that is always there is a warning
+      // nobody reads.
+      //
+      // A row carrying a PRICE and no name is a real product the file
+      // cannot name, and that is worth saying.
+      if (price !== null) {
+        // A name must not be invented from the code — `FG1-ABPF100-B-CM`
+        // as a product name looks deliberate.
+        skipped.push({ sku, why: "the file gives no name for it" })
+      }
+      continue
+    }
+
+    const cur = seen.get(sku) ?? { names: new Set<string>(), prices: new Set<number>(), blank: false }
+    cur.names.add(name)
+    if (price === null) cur.blank = true
+    else cur.prices.add(price)
+    seen.set(sku, cur)
+  }
+
+  if (seen.size === 0) {
+    return { ok: false, error: "No product rows in that file." }
+  }
+
+  const items: StockListItem[] = []
+  const conflicts: { sku: string; field: "name" | "price"; values: string[] }[] = []
+  for (const [sku, v] of seen) {
+    if (v.names.size > 1) {
+      conflicts.push({ sku, field: "name", values: [...v.names] })
+      continue
+    }
+    if (v.prices.size > 1) {
+      // Two branches, two prices, and nothing in the file says which is the
+      // one we sell at. Taking either would be a guess that looks like data.
+      conflicts.push({ sku, field: "price", values: [...v.prices].map(String) })
+      continue
+    }
+    items.push({
+      sku,
+      name: [...v.names][0],
+      price: v.prices.size === 1 ? [...v.prices][0] : null,
+    })
+  }
+
+  items.sort((a, b) => a.sku.localeCompare(b.sku))
+  return { ok: true, branchCode: readBranchCode(rows), items, skipped, conflicts }
+}

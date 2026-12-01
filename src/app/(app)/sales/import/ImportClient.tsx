@@ -1,7 +1,8 @@
 "use client"
 
 import { useRef, useState, useTransition } from "react"
-import { UploadChecklist, CheckSlot, StockSlot, type DayMark } from "./Slots"
+import { UploadChecklist, CheckSlot, type DayMark } from "./Slots"
+import StockList from "./StockList"
 import SlotCard from "@/components/records/SlotCard"
 import Unmatched, { type UnmatchedCode } from "./Unmatched"
 import { useRouter } from "next/navigation"
@@ -432,8 +433,10 @@ export default function ImportClient({
           posBranch={branch.posExport}
         />
       </div>
+      {/* Slot 4 was shut and is now half open: the QUANTITIES in this file
+          still wait for Warehouse, and the product list in it does not. */}
       <div className="mt-3">
-        <StockSlot n={4} />
+        <StockList n={4} mayLoad={mayAddProducts} />
       </div>
 
       {/* ── history ──────────────────────────────────────────────────────── */}
