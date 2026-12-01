@@ -33,7 +33,12 @@ TMP=$(mktemp)
   echo "// into one row per nationality, and the compiler cheerfully agreed — which"
   echo "// is how two screens stayed broken without anyone noticing."
   echo ""
-  supabase gen types typescript --db-url "$URL" 2>/dev/null
+  # `|| true` is LOAD-BEARING, not sloppiness. Under `set -e` a non-zero
+  # exit here kills the script on the spot — and the three-outcome guard
+  # below, written to explain exactly this, is never reached. The hook then
+  # refuses the push with a silent exit 1 and no line saying why. Measured:
+  # that is precisely what happened. Let it fail, and let the grep decide.
+  supabase gen types typescript --db-url "$URL" 2>/dev/null || true
 } > "$TMP"
 
 # ── "I could not ask" is NOT "the file is stale" ──────────────────────────
@@ -53,6 +58,8 @@ TMP=$(mktemp)
 # schema. Three outcomes, not two: matches, differs, COULD NOT ASK.
 if ! grep -q "export type Database" "$TMP"; then
   echo "COULD NOT CHECK: the schema could not be read from UAT."
+  echo "                 (exit 1, because unknown is not a pass — a push"
+  echo "                  must not go green on a check that never ran.)"
   echo "                 This is a network or Supabase CLI failure, NOT a"
   echo "                 stale file. Nothing about src/types/supabase.ts is"
   echo "                 known either way. Try again."
