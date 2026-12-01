@@ -2945,6 +2945,7 @@ export type Database = {
           net_amount: number
           product_id: string | null
           quantity: number
+          sku_name: string | null
           sku_text: string
           unit_price: number | null
         }
@@ -2955,6 +2956,7 @@ export type Database = {
           net_amount?: number
           product_id?: string | null
           quantity?: number
+          sku_name?: string | null
           sku_text: string
           unit_price?: number | null
         }
@@ -2965,6 +2967,7 @@ export type Database = {
           net_amount?: number
           product_id?: string | null
           quantity?: number
+          sku_name?: string | null
           sku_text?: string
           unit_price?: number | null
         }
@@ -6203,6 +6206,34 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "warehouses"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      unmatched_sales_skus: {
+        Row: {
+          amount: number | null
+          branch_id: string | null
+          first_seen: string | null
+          last_seen: string | null
+          lines: number | null
+          sku_name: string | null
+          sku_text: string | null
+          units: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_bills_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_bills_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "daily_entry_status"
+            referencedColumns: ["branch_id"]
           },
         ]
       }

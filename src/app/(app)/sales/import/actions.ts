@@ -364,6 +364,11 @@ export async function runImport(form: FormData): Promise<ImportResult> {
       bill_id: billId,
       product_id: bySku.get(l.sku) ?? null,
       sku_text: l.sku,
+      // 103, and NULL on purpose. A mapped partner file has no product-name
+      // column in `FIELDS` — only AdaPOS carries one. The unmatched list
+      // then shows the code with no name and says so, which is true;
+      // inventing a name from the code would be worse than having none.
+      sku_name: null,
       quantity: l.qty,
       net_amount: l.amount,
       line_no: n + 1,
@@ -591,7 +596,12 @@ async function importAdapos(
       // Array order is the line's position on the bill, so a product rung up
       // twice keeps both rows.
       lines: b.lines.map((l) => ({
-        sku_text: l.code, quantity: l.quantity, net_amount: l.amount,
+        sku_text: l.code,
+        // THEIR name, kept beside their code (103). Without it the Import
+        // screen can say "FG1-ABPF100-B-CM is unknown" and nothing about
+        // what that is — and nobody can add a product from a code alone.
+        sku_name: l.name ?? null,
+        quantity: l.quantity, net_amount: l.amount,
         // Column 23, the price before any discount. The parser has always read
         // it; until 050 nothing stored it, which left consignment branches
         // with no way to value their units.

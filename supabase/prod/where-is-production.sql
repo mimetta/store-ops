@@ -211,6 +211,12 @@ with artefact(seq, migration, kind, what, present) as (values
   -- refused. "Cannot be detected from here" is coverage; silence is not.
   --   select count(*) from nationalities where active and offer_in_counts;
   --   -- expect 199
+  ('103', '103', 'schema', 'an unmatched code keeps its AdaPOS name',
+    (select count(*) from information_schema.columns
+      where table_schema='public' and table_name='sales_bill_lines'
+        and column_name='sku_name') = 1
+    and (select count(*) from pg_trigger
+          where tgname = 'products_adopt_past_sales') = 1),
   ('102', '102', 'schema', 'a person can work at more than one shop',
     (select count(*) from information_schema.tables
       where table_schema='public' and table_name='profile_branches') = 1

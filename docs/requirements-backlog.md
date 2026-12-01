@@ -347,3 +347,42 @@ arrive stale on the day it first mattered.
 5. Three states, not two: **under the minimum**, **over the maximum**, and
    **no maximum set**. The third must read differently from "within range",
    or an unfilled product looks checked.
+
+## No AccCloud product sync — decided 2026-12-01
+
+**The product list lives in Store Ops.** Added by hand, or from an AdaPOS
+file, until somebody connects another source. The `/sync` screen stays
+closed and the AccCloud product sync will not be built, now or later.
+
+### What that changes
+
+It turns "a code the list does not have" from a temporary gap into a
+**normal event**. Production has 54 products and AdaPOS sends whatever the
+shops actually sell, so unmatched codes will arrive on day one and keep
+arriving. The system has to be good at it rather than treat it as an error.
+
+Measured, so the shape of the problem is known rather than feared: a bill
+with one known and one unknown product **imports both lines and the money is
+complete** — Daily sales reads the full total. The unknown product appears
+in Sales by product under its raw code, in a group called "No group". What
+is lost is the name, the shelf group and the NPD flag. Not one baht.
+
+### The consequence nobody can see from a screen
+
+The import skips stock movements for a line whose code matched nothing, and
+adopting the product later (103's trigger) **does not create them**. At a
+branch that holds stock, a product added after its sales were imported will
+have sales with no matching movement, and the stock figure will be high by
+exactly those units. There is no screen that says so.
+
+`/sync` being closed already froze `products.group_code` and
+`selling_price`, which is recorded in `lib/closed-sections.ts`. This
+decision makes that permanent rather than a pause.
+
+### Still open
+
+12 of the 54 active products have **no selling price**. That does not affect
+a POS shop — bills carry the money — but at a consignment shop commission
+values units x price, so an unpriced product contributes zero while its
+units still count. `commission_inputs` reports them as `unpriced_units`
+rather than hiding them.
