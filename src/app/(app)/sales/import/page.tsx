@@ -4,6 +4,7 @@ import { can, branchScope } from "@/lib/permissions"
 import type { Profile } from "@/types/database"
 import ImportClient, { type ImportBranch, type PastImport } from "./ImportClient"
 import type { DayMark } from "./Slots"
+import type { UnmatchedCode } from "./Unmatched"
 
 /**
  * Sales import.
@@ -118,6 +119,27 @@ export default async function SalesImportPage() {
     .gte("bill_date", `${month}-01`)
     .lte("bill_date", `${month}-31`)
 
+  // Codes that have arrived on a bill and are not in the product list.
+  // 103's view, scoped by RLS to the branches this person may see.
+  const { data: unmatchedRows } = await supabase
+    .from("unmatched_sales_skus")
+    .select("sku_text, sku_name, branch_id, lines, units, amount, first_seen, last_seen")
+    .order("amount", { ascending: false })
+
+  const unmatchedByBranch: Record<string, UnmatchedCode[]> = {}
+  for (const r of (unmatchedRows ?? []) as {
+    sku_text: string; sku_name: string | null; branch_id: string
+    lines: number; units: number; amount: number
+    first_seen: string; last_seen: string
+  }[]) {
+    const row: UnmatchedCode = {
+      sku: r.sku_text, name: r.sku_name,
+      lines: Number(r.lines), units: Number(r.units), amount: Number(r.amount),
+      firstSeen: r.first_seen, lastSeen: r.last_seen,
+    }
+    unmatchedByBranch[r.branch_id] = [...(unmatchedByBranch[r.branch_id] ?? []), row]
+  }
+
   const marks: Record<string, DayMark[]> = {}
   const tally = new Map<string, Map<string, number>>()
   for (const r of (billDays ?? []) as { branch_id: string; bill_date: string }[]) {
@@ -148,6 +170,8 @@ export default async function SalesImportPage() {
       month={month}
       today={today}
       myBranchId={mine.find((m) => m.is_home)?.branch_id ?? profile?.branch_id ?? null}
+      unmatched={unmatchedByBranch}
+      mayAddProducts={can(profile, "settings")}
     />
   )
 }

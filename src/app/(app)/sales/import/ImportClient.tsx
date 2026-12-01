@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react"
 import { UploadChecklist, CheckSlot, StockSlot, type DayMark } from "./Slots"
 import SlotCard from "@/components/records/SlotCard"
+import Unmatched, { type UnmatchedCode } from "./Unmatched"
 import { useRouter } from "next/navigation"
 import { analyseFile, runImport, type Analysis, type ImportResult } from "./actions"
 import { FIELDS, type ColumnMap } from "@/lib/sales-import/fields"
@@ -31,7 +32,7 @@ const baht = (n: number) =>
   "฿" + Math.round(n).toLocaleString("en-GB")
 
 export default function ImportClient({
-  branches, history, marks, month, today, myBranchId,
+  branches, history, marks, month, today, myBranchId, unmatched, mayAddProducts,
 }: {
   branches: ImportBranch[]
   history: PastImport[]
@@ -41,6 +42,10 @@ export default function ImportClient({
   today: string
   /** The signed-in person's branch, if they have one. */
   myBranchId: string | null
+  /** Codes seen on a bill with no product, per branch. 103. */
+  unmatched: Record<string, UnmatchedCode[]>
+  /** admin or manager — the capability the products policy requires. */
+  mayAddProducts: boolean
 }) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -386,6 +391,15 @@ export default function ImportClient({
       )}
 
       {/* ── the two optional reports, and the one that is shut ───────────── */}
+      {/* Straight after the bill card: an unknown code is a consequence of
+          the upload above, and the job it creates belongs beside it rather
+          than at the bottom of the page under the history. */}
+      <Unmatched
+        codes={unmatched[branchId] ?? []}
+        mayAdd={mayAddProducts}
+        branchName={branch.name}
+      />
+
       {/* ── the other three reports ─────────────────────────────────────
           After the bill upload on purpose: that file is the record and
           these are a second opinion on it, and a check placed above the
