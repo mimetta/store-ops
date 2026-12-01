@@ -4529,6 +4529,7 @@ export type Database = {
           quantity: number
           reference: string | null
           sales_bill_id: string | null
+          sales_bill_line_id: string | null
           warehouse_id: string | null
         }
         Insert: {
@@ -4542,6 +4543,7 @@ export type Database = {
           quantity: number
           reference?: string | null
           sales_bill_id?: string | null
+          sales_bill_line_id?: string | null
           warehouse_id?: string | null
         }
         Update: {
@@ -4555,6 +4557,7 @@ export type Database = {
           quantity?: number
           reference?: string | null
           sales_bill_id?: string | null
+          sales_bill_line_id?: string | null
           warehouse_id?: string | null
         }
         Relationships: [
@@ -4626,6 +4629,20 @@ export type Database = {
             columns: ["sales_bill_id"]
             isOneToOne: false
             referencedRelation: "sales_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_sales_bill_line_id_fkey"
+            columns: ["sales_bill_line_id"]
+            isOneToOne: false
+            referencedRelation: "sales_bill_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_sales_bill_line_id_fkey"
+            columns: ["sales_bill_line_id"]
+            isOneToOne: false
+            referencedRelation: "sales_bill_lines_valued"
             referencedColumns: ["id"]
           },
           {

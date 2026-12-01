@@ -367,13 +367,17 @@ complete** — Daily sales reads the full total. The unknown product appears
 in Sales by product under its raw code, in a group called "No group". What
 is lost is the name, the shelf group and the NPD flag. Not one baht.
 
-### The consequence nobody can see from a screen
+### The consequence that was nobody-can-see-it — CLOSED by 104
 
 The import skips stock movements for a line whose code matched nothing, and
-adopting the product later (103's trigger) **does not create them**. At a
-branch that holds stock, a product added after its sales were imported will
-have sales with no matching movement, and the stock figure will be high by
-exactly those units. There is no screen that says so.
+103's trigger did not create them, so a branch holding stock was left high
+by exactly those units with no screen able to say so.
+
+**104 closes it.** Adopting a product now writes one movement per adopted
+line, dated to its bill, at that shop's warehouse, and moves the stock level
+by the same amount — the same thing `import_sales_bills` does for a line
+that matched first time. Shops with no warehouse are unaffected, because
+there is no warehouse to find.
 
 `/sync` being closed already froze `products.group_code` and
 `selling_price`, which is recorded in `lib/closed-sections.ts`. This

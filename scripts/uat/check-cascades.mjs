@@ -57,6 +57,12 @@ const COMPOSITION = {
   // person goes, it should go. The other half of the key is RESTRICT: a
   // BRANCH is reference data, and deleting one must never silently revoke
   // somebody's access instead of refusing.
+  // 104. This movement exists BECAUSE of that line and records the same
+  // event. If the line goes, the movement is not history, it is a dangling
+  // entry against a sale nobody can look up. The import's own movements
+  // leave this column NULL and are cleaned up by sales_bill_id instead.
+  "stock_movements.sales_bill_line_id -> sales_bill_lines":
+    "the movement IS that line's effect on stock",
   "profile_branches.profile_id -> profiles":
     "an assignment is only meaningful while the person exists",
   "delivery_lines.delivery_id -> deliveries":

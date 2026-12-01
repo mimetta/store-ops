@@ -211,6 +211,12 @@ with artefact(seq, migration, kind, what, present) as (values
   -- refused. "Cannot be detected from here" is coverage; silence is not.
   --   select count(*) from nationalities where active and offer_in_counts;
   --   -- expect 199
+  ('104', '104', 'schema', 'an adopted sale moves stock too',
+    (select count(*) from information_schema.columns
+      where table_schema='public' and table_name='stock_movements'
+        and column_name='sales_bill_line_id') = 1
+    and (select pg_get_functiondef(oid) like '%fn-version: 104%'
+           from pg_proc where proname = 'adopt_past_sales_lines')),
   ('103', '103', 'schema', 'an unmatched code keeps its AdaPOS name',
     (select count(*) from information_schema.columns
       where table_schema='public' and table_name='sales_bill_lines'

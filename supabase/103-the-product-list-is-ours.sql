@@ -247,6 +247,18 @@ begin
 end $function$;
 
 -- ── a product arriving adopts its past sales ──────────────────────────────
+--
+-- 066 version marker, added when 104 extended this to move stock as well.
+-- Without it, re-applying 103 after 104 would silently restore this body —
+-- products would still adopt their past sales, and would silently STOP
+-- taking them off stock. Nothing would error and no object would be
+-- missing; the stock figures would just start drifting again.
+do $$ begin
+  if to_regprocedure('public.check_function_version(text,text)') is not null then
+    perform public.check_function_version('adopt_past_sales_lines', '103');
+  end if;
+end $$;
+
 create or replace function public.adopt_past_sales_lines()
 returns trigger
 language plpgsql
@@ -255,6 +267,7 @@ set search_path = public, pg_temp
 as $$
 declare v_n int;
 begin
+  -- fn-version: 103
   update sales_bill_lines
      set product_id = new.id
    where product_id is null
