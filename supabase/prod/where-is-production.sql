@@ -214,6 +214,13 @@ with artefact(seq, migration, kind, what, present) as (values
   -- Detected from the CHECK's own text, which is the only catalogue trace
   -- a widened constraint leaves. A row holding source='adapos' would be a
   -- fact about today's data, not about whether the migration ran.
+  ('106', '106', 'schema', 'a shop with no till keys its day in one place',
+    to_regclass('public.npd_daily_sales') is not null
+    and (select count(*) from information_schema.columns
+          where table_schema='public' and table_name='daily_sales_value'
+            and column_name='total_bills') = 1
+    and to_regprocedure('public.save_keyed_sales_day(uuid,date,numeric,integer,jsonb)')
+        is not null),
   ('105', '105', 'schema', 'a product may say it came from an AdaPOS file',
     (select pg_get_constraintdef(oid) like '%adapos%' from pg_constraint
       where conrelid = 'public.products'::regclass

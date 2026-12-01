@@ -138,6 +138,16 @@ const OVERVIEW_ITEMS: NavItem[] = [
  */
 const DATA_RECORD_ITEMS: NavItem[] = [
   { label: "Import",       href: "/sales/import", icon: <Icon d={IMPORT_ICON} />, needs: ["sales.import"] },
+  // FIRST in the section, and deliberately: for a KA at one of the five
+  // shops with no till this is the end-of-day job, and it has to be the
+  // thing they reach rather than something below two reports.
+  //
+  // Gated on `sales.manual` only. There is no branch gate here because the
+  // page itself answers for a POS shop — the same decision B3 recorded when
+  // it folded "Units sold" into Sales by product, and the reason branchKind
+  // was dropped: a capability is a fact about a person, and which shop they
+  // are standing in is not.
+  { label: "Key in the day", href: "/records/day", icon: <Icon d={MONEY_ICON} />, needs: ["sales.manual"] },
   { label: "Daily sales",  href: "/records/sales",    icon: <Icon d={DASH_ICON} />,   needs: ["bills"] },
   { label: "Daily bill",   href: "/records/bills",    icon: <Icon d={LEAVE_ICON} />,  needs: ["bills"] },
   { label: "Sales by payment method", href: "/records/payments", icon: <Icon d={MONEY_ICON} />, needs: ["bills"] },

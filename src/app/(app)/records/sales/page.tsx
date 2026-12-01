@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { resolveScope, currentProfile, NO_BILLS_ACCESS } from "@/lib/records"
 import { can } from "@/lib/permissions"
 import { money, NoRows } from "@/components/records/shared"
-import KeyedSalesEntry from "@/components/records/KeyedSalesEntry"
+import Link from "next/link"
 import { bangkokToday } from "@/lib/day"
 
 /**
@@ -64,11 +64,29 @@ export default async function DailySalesPage({ searchParams }: {
         <h1 className="text-[22px] font-medium mb-4">Daily sales</h1>
         <RecordFilters branches={scope.branches} branchId={scope.branchId}
                        from={scope.from} to={scope.to} />
-        <KeyedSalesEntry
-          branchId={scope.branchId} branchName={scope.branchName}
-          date={keyDate}
-          existingTotal={e ? Number(e.total_sales) : null}
-          existingVip={e ? Number(e.vip_sales) : null} />
+        {/* The money is keyed on Key in the day now — one page for a shop
+            with no till, instead of the money here and the units on Sales
+            by product. The ENTRY moved; the record below did not, and this
+            page is still where you read what was saved.
+
+            A link, not a silent removal: somebody who came here to key the
+            takings has to be told where that went, or the feature reads as
+            broken. */}
+        <div className="card card-pad mb-3">
+          <h2 className="text-[15px] font-medium mb-1">
+            {scope.branchName} keys its day in one place
+          </h2>
+          <p className="text-[13px] text-muted mb-3">
+            This shop has no AdaPOS file, so what it took, how many sales it
+            made and what its new products did are all keyed together on Key
+            in the day. The figures below are what has been saved.
+            {e ? ` ${money(Number(e.total_sales))} is recorded for ${keyDate}.` : ""}
+          </p>
+          <Link href={`/records/day?branch=${scope.branchId}&date=${keyDate}`}
+                className="btn-primary inline-flex">
+            Key in the day
+          </Link>
+        </div>
         <div className="card card-pad mt-3">
           <h2 className="text-[15px] font-medium mb-1">What was saved</h2>
           {rows.length === 0 ? (

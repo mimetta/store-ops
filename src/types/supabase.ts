@@ -875,6 +875,7 @@ export type Database = {
           id: string
           recorded_at: string
           recorded_by: string | null
+          total_bills: number | null
           total_sales: number
           vip_sales: number
         }
@@ -884,6 +885,7 @@ export type Database = {
           id?: string
           recorded_at?: string
           recorded_by?: string | null
+          total_bills?: number | null
           total_sales: number
           vip_sales?: number
         }
@@ -893,6 +895,7 @@ export type Database = {
           id?: string
           recorded_at?: string
           recorded_by?: string | null
+          total_bills?: number | null
           total_sales?: number
           vip_sales?: number
         }
@@ -1996,6 +1999,103 @@ export type Database = {
           {
             foreignKeyName: "news_posted_by_fkey"
             columns: ["posted_by"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      npd_daily_sales: {
+        Row: {
+          branch_id: string
+          entry_date: string
+          id: string
+          product_id: string
+          recorded_at: string
+          recorded_by: string | null
+          sales_amount: number
+          units_sold: number
+        }
+        Insert: {
+          branch_id: string
+          entry_date: string
+          id?: string
+          product_id: string
+          recorded_at?: string
+          recorded_by?: string | null
+          sales_amount: number
+          units_sold: number
+        }
+        Update: {
+          branch_id?: string
+          entry_date?: string
+          id?: string
+          product_id?: string
+          recorded_at?: string
+          recorded_by?: string | null
+          sales_amount?: number
+          units_sold?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "npd_daily_sales_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "npd_daily_sales_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "daily_entry_status"
+            referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "npd_daily_sales_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "product_count_policy"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "npd_daily_sales_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "npd_daily_sales_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_without_selling_price"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "npd_daily_sales_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "selling_prices_outstanding"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "npd_daily_sales_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "npd_daily_sales_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "npd_daily_sales_recorded_by_fkey"
+            columns: ["recorded_by"]
             isOneToOne: false
             referencedRelation: "staff_details_outstanding"
             referencedColumns: ["id"]
@@ -6532,6 +6632,23 @@ export type Database = {
           traffic_recorded: number
           units_posted: number
           units_total: number
+        }[]
+      }
+      save_keyed_sales_day: {
+        Args: {
+          p_branch: string
+          p_date: string
+          p_npd?: Json
+          p_total_bills: number
+          p_total_sales: number
+        }
+        Returns: {
+          bills_saved: boolean
+          money_saved: boolean
+          npd_amount: number
+          npd_rows: number
+          npd_units: number
+          split_bills: number
         }[]
       }
       schedule_delivery: {
