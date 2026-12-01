@@ -26,15 +26,29 @@ export async function resolveScope(searchParams: {
 }): Promise<RecordScope | null> {
   const supabase = createClient()
 
-  // RLS scopes this to the branches the reader may see, so there is no
-  // branch filter here. Doing it twice is how two rules drift apart.
-  const { data } = await supabase
-    .from("branches")
-    .select("id, name, pos_export")
-    .eq("active", true)
-    .order("name")
+  // `branches` is a reference table and 084 made it readable to anyone with
+  // a role, so RLS does NOT scope this list — it only scopes the DATA. A
+  // picker offering seven shops to somebody who may key at two is a picker
+  // that produces an empty screen and a confused person.
+  //
+  // So the list is narrowed to the shops they actually work at, from
+  // `my_branch_ids()` (102) — ONE definition of "their shops", so every
+  // picker agrees. Somebody who sees all branches gets all of them.
+  const [{ data }, { data: mine }] = await Promise.all([
+    supabase.from("branches").select("id, name, pos_export")
+      .eq("active", true).order("name"),
+    supabase.rpc("my_branch_ids"),
+  ])
 
-  const rows = (data ?? []) as { id: string; name: string; pos_export: boolean }[]
+  const all = (data ?? []) as { id: string; name: string; pos_export: boolean }[]
+  const myIds = ((mine ?? []) as { branch_id: string; is_home: boolean }[])
+  // A person with people-wide scope has no rows in my_branch_ids (it reads
+  // their own profile), so "no rows" must NOT mean "no shops" — that would
+  // lock an admin out of every picker. Fall back to the full list, which is
+  // what RLS already allows them.
+  const rows = myIds.length > 0
+    ? all.filter((b) => myIds.some((m) => m.branch_id === b.id))
+    : all
   if (!rows.length) return null
 
   const branches: BranchChoice[] = rows.map((b) => ({
@@ -58,9 +72,11 @@ export async function resolveScope(searchParams: {
   // security_invoker, so the rows were always scoped correctly. What was
   // wrong was which branch the page opened on, which is the question every
   // other keying screen already answers with "yours".
-  const profile = await currentProfile()
+  // Home shop first, then a shop with bills, then whatever is left. The
+  // home shop is `my_branch_ids`'s first row by construction.
+  const home = myIds.find((m) => m.is_home)?.branch_id ?? null
   const chosen = branches.find((b) => b.id === searchParams.branch)
-    ?? branches.find((b) => b.id === profile?.branch_id)
+    ?? branches.find((b) => b.id === home)
     ?? branches.find((b) => b.posExport)
     ?? branches[0]
 
@@ -113,4 +129,50 @@ export const NO_BILLS_ACCESS = {
   title: "You do not have access to the sales records.",
   hint: "Bill-level figures are for admin, manager and supervisor. "
       + "Your branch's own totals are on Overview.",
+}
+
+/**
+ * The shops the signed-in person works at, home first.
+ *
+ * ── ONE DEFINITION, BECAUSE THERE WERE THREE ──────────────────────────────
+ *
+ * Traffic, Bill by country and the Data Record views each built their own
+ * branch list, and each would have needed its own fix for multi-shop. Three
+ * copies of a rule is three chances to disagree, and the nav already taught
+ * this project that lesson the expensive way.
+ *
+ * `my_branch_ids()` (102) is the single source: home shop first, then the
+ * assigned ones alphabetically.
+ *
+ * ── "NO ROWS" MUST NOT MEAN "NO SHOPS" ────────────────────────────────────
+ *
+ * `my_branch_ids` reads the caller's own profile, so somebody with no home
+ * shop and no assignments gets nothing back — and that includes every
+ * admin, manager and office role, who are scoped by `sees_all_branches()`
+ * instead. Treating empty as "no shops" would lock all of them out of every
+ * picker.
+ *
+ * So empty falls back to the full active list, which is exactly what RLS
+ * already permits them. The narrowing is a COURTESY to somebody who works
+ * at two shops out of seven; the policy is still the rule.
+ */
+export async function myShops(): Promise<{
+  branches: { id: string; name: string; posExport: boolean }[]
+  homeId: string | null
+}> {
+  const supabase = createClient()
+  const [{ data: all }, { data: mine }] = await Promise.all([
+    supabase.from("branches").select("id, name, pos_export")
+      .eq("active", true).order("name"),
+    supabase.rpc("my_branch_ids"),
+  ])
+  const list = ((all ?? []) as { id: string; name: string; pos_export: boolean }[])
+    .map((b) => ({ id: b.id, name: b.name, posExport: b.pos_export }))
+  const mineRows = (mine ?? []) as { branch_id: string; is_home: boolean }[]
+  return {
+    branches: mineRows.length
+      ? list.filter((b) => mineRows.some((m) => m.branch_id === b.id))
+      : list,
+    homeId: mineRows.find((m) => m.is_home)?.branch_id ?? null,
+  }
 }

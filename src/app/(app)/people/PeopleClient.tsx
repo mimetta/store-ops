@@ -5,11 +5,13 @@ import {
   ASSIGNABLE_ROLES, EMPLOYMENT_TYPES, employmentLabel, roleBadgeClass, roleLabel,
 } from "@/lib/roles"
 import { updatePerson, deactivatePerson, reactivatePerson, invitePerson,
-         personFootprint, removePerson, type Footprint } from "./actions"
+         personFootprint, removePerson, setPersonBranches, type Footprint } from "./actions"
 
 export interface BranchOption { id: string; name: string }
 
 export interface Person {
+  /** Shops BESIDES the home branch. 102. */
+  otherBranchIds?: string[]
   id: string
   full_name: string | null
   nickname: string | null
@@ -311,7 +313,28 @@ function PersonDrawer({
               <option value="">— none —</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
+            <p className="text-[11px] text-subtle mt-1">
+              Their home shop. Pickers open here.
+            </p>
           </div>
+
+          {/* ── the other shops they work at ─────────────────────────────
+              Most KAs work at two or three. This is a SEPARATE control from
+              the home shop on purpose: home is profiles.branch_id, which 62
+              foreign keys depend on, and storing it in both places would be
+              two answers to one question.
+
+              Checkboxes rather than a multi-select: there are seven shops,
+              a multi-select on a phone is a scrolling trap, and somebody
+              needs to see at a glance which ones are ticked. */}
+          {mayEditEmployment && (
+            <OtherShops
+              personId={person.id}
+              branches={branches}
+              homeBranchId={branchId}
+              initial={person.otherBranchIds ?? []}
+            />
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -506,6 +529,81 @@ function RemoveBlock({ person, pending, onDone }: {
         </button>
       </div>
       {error && <p className="text-xs text-red-70 mt-1.5">{error}</p>}
+    </div>
+  )
+}
+
+/**
+ * Which other shops this person works at.
+ *
+ * Saves on its own rather than with the rest of the drawer, because it
+ * writes a different table through a different policy — and because
+ * `can_access_branch` reads it, so a half-saved form must never leave
+ * somebody with access they were not given. One control, one write, one
+ * answer read back.
+ */
+function OtherShops({ personId, branches, homeBranchId, initial }: {
+  personId: string
+  branches: BranchOption[]
+  homeBranchId: string
+  initial: string[]
+}) {
+  const [chosen, setChosen] = useState<string[]>(initial)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  // The home shop is never an assignment: it would show the person twice in
+  // every picker and survive a change of home as a stale extra.
+  const offer = branches.filter((b) => b.id !== homeBranchId)
+  const dirty = [...chosen].sort().join("|") !== [...initial].sort().join("|")
+
+  async function save() {
+    setBusy(true); setMsg(null)
+    const r = await setPersonBranches(personId, chosen)
+    setBusy(false)
+    setMsg(r.ok
+      ? { ok: true, text: r.assigned === 0
+          ? "Saved — they work at their home shop only."
+          : `Saved — ${r.assigned} other shop${r.assigned === 1 ? "" : "s"}.` }
+      : { ok: false, text: r.error ?? "Could not save." })
+  }
+
+  return (
+    <div>
+      <label className="block text-xs text-muted mb-1.5">Also works at</label>
+      <div className="flex flex-wrap gap-1.5">
+        {offer.map((b) => {
+          const on = chosen.includes(b.id)
+          return (
+            <button
+              key={b.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setChosen((c) =>
+                on ? c.filter((x) => x !== b.id) : [...c, b.id])}
+              className={`min-h-[34px] px-3 rounded-full border text-xs transition-colors
+                          ${on ? "bg-brown text-white border-brown"
+                               : "bg-white text-muted border-sand"}`}
+            >
+              {b.name}
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex items-center gap-3 mt-2">
+        <button type="button" onClick={save} disabled={!dirty || busy}
+                className="btn btn-ghost text-xs">
+          {busy ? "Saving…" : "Save shops"}
+        </button>
+        {msg && (
+          <span className={`text-[11px] ${msg.ok ? "text-green-70" : "text-red-70"}`}>
+            {msg.text}
+          </span>
+        )}
+      </div>
+      <p className="text-[11px] text-subtle mt-1">
+        They can see and key for these shops and no others.
+      </p>
     </div>
   )
 }

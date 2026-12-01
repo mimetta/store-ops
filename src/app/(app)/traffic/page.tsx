@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { can } from "@/lib/permissions"
-import { currentProfile } from "@/lib/records"
+import { currentProfile, myShops } from "@/lib/records"
 import { bangkokToday } from "@/lib/day"
 import TrafficClient from "./TrafficClient"
 
@@ -25,16 +25,17 @@ export default async function TrafficPage({ searchParams }: {
   }
 
   const supabase = createClient()
-  const { data: branchRows } = await supabase
-    .from("branches").select("id, name").eq("active", true).order("name")
-  const branches = (branchRows ?? []) as { id: string; name: string }[]
+  // Only the shops this person works at, home first. 102 — most KAs work
+  // at two or three, and a picker offering all seven produces an empty
+  // screen and a confused person.
+  const { branches, homeId } = await myShops()
   if (!branches.length) {
     return <div className="empty"><p className="empty-title">No branches to show.</p></div>
   }
 
   // Their OWN branch by default, not whichever sorts first.
   const chosen = branches.find((b) => b.id === searchParams.branch)
-    ?? branches.find((b) => b.id === profile?.branch_id)
+    ?? branches.find((b) => b.id === homeId)
     ?? branches[0]
   const date = searchParams.date || bangkokToday()
 

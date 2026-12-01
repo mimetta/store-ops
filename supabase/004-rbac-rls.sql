@@ -255,8 +255,28 @@ $$;
 
 -- The branch gate. supervisor and ka are confined to profiles.branch_id.
 -- A NULL assignment yields false, never true: no assignment means no access.
+--
+-- ── 066 VERSION MARKER, added when 102 widened this ───────────────────────
+--
+-- `102` extends this function so a person can work at more than one shop.
+-- 004 is the capability REBUILDER and gets re-applied; without the guard
+-- below, re-applying 004 after 102 would silently restore this narrower
+-- body, every multi-shop KA would lose access to every shop but one, and
+-- NOTHING would error. That is the exact failure 066 exists for, and it
+-- already cost `post_sales_units` a parameter and
+-- `profiles_guard_privileged_columns` its people.manage split on production.
+--
+-- 67 policies read this function. A silent revert here is the single most
+-- expensive thing that can happen to this database.
+do $$ begin
+  if to_regprocedure('public.check_function_version(text,text)') is not null then
+    perform public.check_function_version('can_access_branch', '004');
+  end if;
+end $$;
+
 create or replace function public.can_access_branch(target uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  -- fn-version: 004
   select case
     when public.sees_all_branches() then true
     when target is null             then false

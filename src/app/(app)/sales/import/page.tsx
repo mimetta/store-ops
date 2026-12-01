@@ -54,9 +54,16 @@ export default async function SalesImportPage() {
       .map((m) => [m.branch_id, m])
   )
 
+  // 102: a person may work at several shops, so "their branch" is a list.
+  // `my_branch_ids` is the one definition of it; somebody who sees all
+  // branches has no rows there and keeps the whole list.
+  const { data: mineRows } = await supabase.rpc("my_branch_ids")
+  const mine = (mineRows ?? []) as { branch_id: string; is_home: boolean }[]
+  const myIds = new Set(mine.map((m) => m.branch_id))
+
   const branches: ImportBranch[] = ((branchRows ?? []) as BRow[])
     .filter((b) => b.store_type !== "office")
-    .filter((b) => seesAll || b.id === profile?.branch_id)
+    .filter((b) => seesAll || myIds.size === 0 || myIds.has(b.id))
     .map((b) => ({
       id: b.id,
       name: b.name,
@@ -140,7 +147,7 @@ export default async function SalesImportPage() {
       marks={marks}
       month={month}
       today={today}
-      myBranchId={profile?.branch_id ?? null}
+      myBranchId={mine.find((m) => m.is_home)?.branch_id ?? profile?.branch_id ?? null}
     />
   )
 }

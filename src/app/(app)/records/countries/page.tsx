@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { can } from "@/lib/permissions"
-import { currentProfile } from "@/lib/records"
+import { currentProfile, myShops } from "@/lib/records"
 import { bangkokToday } from "@/lib/day"
 import CountriesClient from "./CountriesClient"
 
@@ -26,9 +26,9 @@ export default async function BillByCountryPage({ searchParams }: {
   }
 
   const supabase = createClient()
-  const { data: branchRows } = await supabase
-    .from("branches").select("id, name, pos_export").eq("active", true).order("name")
-  const branches = (branchRows ?? []) as { id: string; name: string; pos_export: boolean }[]
+  // 102: only the shops this person works at, home first.
+  const { branches: myBranches, homeId } = await myShops()
+  const branches = myBranches.map((b) => ({ id: b.id, name: b.name, pos_export: b.posExport }))
   if (!branches.length) {
     return <div className="empty"><p className="empty-title">No branches to show.</p></div>
   }
@@ -36,7 +36,7 @@ export default async function BillByCountryPage({ searchParams }: {
   // Default to the signed-in person's OWN branch. A KA opening this should
   // be looking at their shop, not at whichever sorts first alphabetically.
   const chosen = branches.find((b) => b.id === searchParams.branch)
-    ?? branches.find((b) => b.id === profile?.branch_id)
+    ?? branches.find((b) => b.id === homeId)
     ?? branches[0]
   const date = searchParams.date || bangkokToday()
 

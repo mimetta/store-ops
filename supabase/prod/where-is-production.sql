@@ -211,6 +211,11 @@ with artefact(seq, migration, kind, what, present) as (values
   -- refused. "Cannot be detected from here" is coverage; silence is not.
   --   select count(*) from nationalities where active and offer_in_counts;
   --   -- expect 199
+  ('102', '102', 'schema', 'a person can work at more than one shop',
+    (select count(*) from information_schema.tables
+      where table_schema='public' and table_name='profile_branches') = 1
+    and (select pg_get_functiondef(oid) like '%fn-version: 102%'
+           from pg_proc where proname = 'can_access_branch')),
   ('101', '101', 'data',   'three categories name both owners, DCP is shut',
     (select count(*) from feedback_categories where owner_name = 'Pimchi & Pimcha') = 3
     and (select not active from feedback_touchpoints where code = 'dcp')),

@@ -59,7 +59,8 @@ export default async function PeoplePage() {
 
   const isAdmin = profile?.portal_role === "admin"
 
-  const [{ data: peopleRows }, { data: branchRows }] = await Promise.all([
+  const [{ data: peopleRows }, { data: branchRows }, { data: assignRows }] =
+    await Promise.all([
     supabase
       .from("profiles")
       .select(`id, full_name, nickname, email, portal_role, branch_id,
@@ -70,13 +71,27 @@ export default async function PeoplePage() {
       .is("removed_at", null)
       .order("full_name"),
     supabase.from("branches").select("id, name").eq("active", true).order("name"),
+    // Shops each person works at BESIDES their home shop. One query for
+    // everyone and in the SAME Promise.all — a drawer that fetches on open
+    // is empty for a moment and reads as "none assigned", and a third
+    // round trip in series is a third round trip.
+    supabase.from("profile_branches").select("profile_id, branch_id"),
   ])
 
   const branches = (branchRows ?? []) as BranchOption[]
   const byId = new Map(branches.map((b) => [b.id, b.name]))
 
+  const otherShops = new Map<string, string[]>()
+  for (const r of (assignRows ?? []) as { profile_id: string; branch_id: string }[]) {
+    otherShops.set(r.profile_id, [...(otherShops.get(r.profile_id) ?? []), r.branch_id])
+  }
+
   const people: Person[] = ((peopleRows ?? []) as Omit<Person, "branchName">[])
-    .map((p) => ({ ...p, branchName: p.branch_id ? byId.get(p.branch_id) ?? null : null }))
+    .map((p) => ({
+      ...p,
+      branchName: p.branch_id ? byId.get(p.branch_id) ?? null : null,
+      otherBranchIds: otherShops.get(p.id) ?? [],
+    }))
 
   return (
     <PeopleClient

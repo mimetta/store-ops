@@ -277,3 +277,74 @@ export async function removePerson(
   revalidatePath("/people")
   return { ok: true, outcome, kept }
 }
+
+// ── which shops a person works at ───────────────────────────────────────────
+
+/**
+ * Assign the shops somebody works at, besides their home shop.
+ *
+ * ── THIS IS THE MOST POWERFUL WRITE IN THE APPLICATION ────────────────────
+ *
+ * `can_access_branch` is read by 67 policies, and 102 made it consult
+ * `profile_branches`. A row here widens what that person may see AND write,
+ * everywhere, at once. So:
+ *
+ *   - the capability is checked by the POLICY, not here. `people.manage` on
+ *     three explicit write policies is the rule; this function cannot be
+ *     the rule, because a server action is not the only way to reach a
+ *     table.
+ *   - the HOME shop is never written here. It is `profiles.branch_id`,
+ *     edited by `updatePerson`, and 62 foreign keys depend on it. Storing
+ *     it in both places would be two answers to one question.
+ *   - the result is read back. An UPDATE filtered to zero rows by RLS
+ *     returns no error, so "no error" is not evidence the write happened —
+ *     this project has the rule written down and has still been caught by
+ *     it.
+ */
+export async function setPersonBranches(
+  personId: string, branchIds: string[]
+): Promise<PeopleResult & { assigned?: number }> {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { ok: false, error: "Not signed in." }
+
+  // The home shop is not an assignment. Including it would make the person
+  // appear twice in every picker and would survive a change of home shop as
+  // a stale extra.
+  const { data: person } = await supabase
+    .from("profiles").select("branch_id").eq("id", personId).maybeSingle()
+  const home = (person as { branch_id: string | null } | null)?.branch_id ?? null
+  const wanted = [...new Set(branchIds.filter((b) => b && b !== home))]
+
+  const { data: existingRows } = await supabase
+    .from("profile_branches").select("branch_id").eq("profile_id", personId)
+  const existing = ((existingRows ?? []) as { branch_id: string }[]).map((r) => r.branch_id)
+
+  const toAdd = wanted.filter((b) => !existing.includes(b))
+  const toDrop = existing.filter((b) => !wanted.includes(b))
+
+  if (toDrop.length) {
+    const { error } = await supabase.from("profile_branches")
+      .delete().eq("profile_id", personId).in("branch_id", toDrop)
+    if (error) return { ok: false, error: error.message }
+  }
+  if (toAdd.length) {
+    const { error } = await supabase.from("profile_branches").insert(
+      toAdd.map((branch_id) => ({ profile_id: personId, branch_id, assigned_by: user.id })))
+    if (error) return { ok: false, error: error.message }
+  }
+
+  // Read it back. RLS refuses by filtering, not by erroring.
+  const { data: after } = await supabase
+    .from("profile_branches").select("branch_id").eq("profile_id", personId)
+  const got = ((after ?? []) as { branch_id: string }[]).map((r) => r.branch_id).sort()
+  if (got.join("|") !== [...wanted].sort().join("|")) {
+    return {
+      ok: false,
+      error: "Nothing changed — assigning shops needs People management.",
+    }
+  }
+
+  revalidatePath("/people")
+  return { ok: true, assigned: got.length }
+}

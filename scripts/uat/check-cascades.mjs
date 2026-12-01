@@ -52,10 +52,19 @@ const UAT_REF = "jgijsurgbciuopicqceo"
 // key: "child.column -> parent". Every one is composition: the child is part
 // of the parent and has no independent meaning.
 const COMPOSITION = {
+  // 102. A shop ASSIGNMENT has no meaning without the person — it is not a
+  // record of anything that happened, only of who may reach what. When the
+  // person goes, it should go. The other half of the key is RESTRICT: a
+  // BRANCH is reference data, and deleting one must never silently revoke
+  // somebody's access instead of refusing.
+  "profile_branches.profile_id -> profiles":
+    "an assignment is only meaningful while the person exists",
   "delivery_lines.delivery_id -> deliveries":
     "a delivery's own lines",
-  "delivery_shortages.delivery_line_id -> delivery_lines":
-    "a shortage is raised against one line",
+  // delivery_shortages was renamed to stock_discrepancies by 031 and the
+  // duplicate table is gone from UAT, so this declaration no longer has a
+  // subject. Removed rather than kept: a declaration that outlives its
+  // constraint is a claim nothing verifies.
   "stock_discrepancies.delivery_line_id -> delivery_lines":
     "a discrepancy is raised against one line",
   // The FILE outlives nothing — the row is deleted with the line. Retention

@@ -36,6 +36,30 @@ TMP=$(mktemp)
   supabase gen types typescript --db-url "$URL" 2>/dev/null
 } > "$TMP"
 
+# ── "I could not ask" is NOT "the file is stale" ──────────────────────────
+#
+# This reaches the live database over the network every run. When that call
+# fails or is slow, `supabase gen types` writes nothing and the comparison
+# below sees an almost-empty file — and reported
+#
+#     FAIL: src/types/supabase.ts is stale
+#
+# which sends somebody to regenerate a file that was perfectly correct.
+# Measured: `npm test` passed, the pre-push hook ran the same check a minute
+# later on the same code and it failed, and only the hook's run log showed
+# which check it was.
+#
+# A generated file with no `export type Database` in it did not come from a
+# schema. Three outcomes, not two: matches, differs, COULD NOT ASK.
+if ! grep -q "export type Database" "$TMP"; then
+  echo "COULD NOT CHECK: the schema could not be read from UAT."
+  echo "                 This is a network or Supabase CLI failure, NOT a"
+  echo "                 stale file. Nothing about src/types/supabase.ts is"
+  echo "                 known either way. Try again."
+  rm -f "$TMP"
+  exit 1
+fi
+
 if [ "${1:-}" = "--check" ]; then
   if ! diff -q "$TMP" "$OUT" >/dev/null 2>&1; then
     echo "FAIL: $OUT is stale — the schema has moved since it was generated."
