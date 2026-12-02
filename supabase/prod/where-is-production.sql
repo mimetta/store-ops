@@ -214,6 +214,14 @@ with artefact(seq, migration, kind, what, present) as (values
   -- Detected from the CHECK's own text, which is the only catalogue trace
   -- a widened constraint leaves. A row holding source='adapos' would be a
   -- fact about today's data, not about whether the migration ran.
+  ('110', '110', 'schema', 'a new product has its own end date',
+    (select count(*) from information_schema.columns
+      where table_schema='public' and table_name='products'
+        and column_name='npd_end_date') = 1
+    and to_regprocedure('public.is_npd_on(date,date,date)') is not null
+    -- was_npd_on derived the end and is dropped by 110; its absence is the
+    -- migration having run.
+    and to_regprocedure('public.was_npd_on(date,date)') is null),
   ('109', '109', 'schema', 'VIP is 15%% and can be set by hand',
     (select generation_expression like '%%vip_override%%'
        from information_schema.columns

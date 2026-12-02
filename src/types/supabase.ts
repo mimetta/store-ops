@@ -2770,6 +2770,7 @@ export type Database = {
           last_synced_at: string | null
           location: string | null
           name: string
+          npd_end_date: string | null
           npd_set_at: string | null
           npd_set_by: string | null
           npd_start_date: string | null
@@ -2797,6 +2798,7 @@ export type Database = {
           last_synced_at?: string | null
           location?: string | null
           name: string
+          npd_end_date?: string | null
           npd_set_at?: string | null
           npd_set_by?: string | null
           npd_start_date?: string | null
@@ -2824,6 +2826,7 @@ export type Database = {
           last_synced_at?: string | null
           location?: string | null
           name?: string
+          npd_end_date?: string | null
           npd_set_at?: string | null
           npd_set_by?: string | null
           npd_start_date?: string | null
@@ -6854,6 +6857,10 @@ export type Database = {
         }[]
       }
       is_known_person: { Args: never; Returns: boolean }
+      is_npd_on: {
+        Args: { p_end: string; p_on: string; p_start: string }
+        Returns: boolean
+      }
       is_swap_counterparty: { Args: { p_request: string }; Returns: boolean }
       is_swap_requester: { Args: { p_request: string }; Returns: boolean }
       lapse_expired_shift_swap_days: { Args: never; Returns: number }
@@ -7072,10 +7079,6 @@ export type Database = {
           last_posted_at: string
           units: number
         }[]
-      }
-      was_npd_on: {
-        Args: { on_date: string; start_date: string }
-        Returns: boolean
       }
       withdraw_shift_swap: { Args: { p_request: string }; Returns: number }
     }

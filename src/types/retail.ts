@@ -44,6 +44,8 @@ export interface Product {
    * the first sale or the creation date.
    */
   npd_start_date: string | null
+  /** 110: STORED, not derived. Both dates or neither. */
+  npd_end_date: string | null
   npd_set_by: string | null
   npd_set_at: string | null
 }

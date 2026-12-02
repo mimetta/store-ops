@@ -303,7 +303,9 @@ function SuppliersTab({ toast }: { toast: (t: "ok" | "err", m: string) => void }
 // looks answered" — and 060 dropped `reorder_threshold DEFAULT 20` for the
 // same reason. This form used to put both back on every product it created,
 // which moved the invented fact out of the database and into the screen.
-/** Three months on, matching `npd_window_end` in 088. Display only — the
+/** Three months on. What the form OFFERS as an end date; 110 stores
+ *  whatever is actually chosen, so this is a starting point and no longer
+ *  what the database believes. Was `npd_window_end` in 088. Display only — the
  *  database is what decides, and the view reads it from there. */
 function npdEnds(start: string): string {
   const d = new Date(start + "T00:00:00Z")
@@ -311,7 +313,7 @@ function npdEnds(start: string): string {
   return d.toISOString().slice(0, 10)
 }
 
-const EMPTY_PRODUCT = { sku: "", name: "", category: "", unit: "", reorder_threshold: "", cost_price: "", selling_price: "", supplier: "", location: "", npd_start_date: "" }
+const EMPTY_PRODUCT = { sku: "", name: "", category: "", unit: "", reorder_threshold: "", cost_price: "", selling_price: "", supplier: "", location: "", npd_start_date: "", npd_end_date: "" }
 
 function ProductsTab({ type, title, toast, profileId }: { type: "fg" | "consumable"; title: string; toast: (t: "ok" | "err", m: string) => void; profileId: string | null }) {
   const supabase = createClient()
@@ -359,6 +361,7 @@ function ProductsTab({ type, title, toast, profileId }: { type: "fg" | "consumab
       reorder_threshold: String(p.reorder_threshold), cost_price: String(p.cost_price ?? ""),
       selling_price: String(p.selling_price ?? ""), supplier: p.supplier ?? "", location: p.location ?? "",
       npd_start_date: p.npd_start_date ?? "",
+      npd_end_date: p.npd_end_date ?? "",
     })
     setDrawerOpen(true)
   }
@@ -384,9 +387,18 @@ function ProductsTab({ type, title, toast, profileId }: { type: "fg" | "consumab
       // first branch's literal types and then reject the second.
       ...({
         npd_start_date: form.npd_start_date || null,
+        // 110: the end is STORED. Both dates or neither — the CHECK
+        // `products_npd_has_both_dates` refuses a half-finished edit, so
+        // an end is defaulted to three months rather than sent as null.
+        npd_end_date: form.npd_start_date
+          ? (form.npd_end_date || npdEnds(form.npd_start_date))
+          : null,
         npd_set_by: form.npd_start_date ? profileId : null,
         npd_set_at: form.npd_start_date ? new Date().toISOString() : null,
-      } as { npd_start_date: string | null; npd_set_by: string | null; npd_set_at: string | null }),
+      } as {
+        npd_start_date: string | null; npd_end_date: string | null
+        npd_set_by: string | null; npd_set_at: string | null
+      }),
     }
     const { error } = editing
       ? await supabase.from("products").update(payload).eq("id", editing.id)
@@ -549,19 +561,33 @@ function ProductsTab({ type, title, toast, profileId }: { type: "fg" | "consumab
               <input type="number" min="0" step="0.01" value={form.selling_price} onChange={f("selling_price")} placeholder="0.00" className="input-field" />
             </div>
 
-            {/* NPD (088). A DATE, not a tick box: three months after it the
-                product stops being new on its own and nobody has to
-                remember. Clearing it removes the mark early. Blank means
-                nobody has said — which is not the same as "not new". */}
+            {/* NPD. DATES, not a tick box: the product stops being new on
+                its own and nobody has to remember. Blank means nobody has
+                said — which is not the same as "not new".
+
+                110 made the END a date of its own. 088 computed it as
+                start + 3 months and the database believed it, so a launch
+                that ran six weeks could not be said. Three months is still
+                what this form offers; it is now a suggestion. */}
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-muted mb-1.5">
                 New product from
               </label>
-              <input type="date" value={form.npd_start_date} onChange={f("npd_start_date")}
-                     className="input-field" />
+              <div className="flex gap-2 flex-wrap">
+                <input type="date" value={form.npd_start_date} onChange={f("npd_start_date")}
+                       aria-label="New product from"
+                       className="input-field flex-1 min-w-[150px]" />
+                <input type="date" value={form.npd_end_date}
+                       onChange={f("npd_end_date")}
+                       disabled={!form.npd_start_date}
+                       min={form.npd_start_date || undefined}
+                       aria-label="New product until"
+                       placeholder="until"
+                       className="input-field flex-1 min-w-[150px]" />
+              </div>
               <p className="text-[12px] text-muted mt-1 leading-relaxed">
                 {form.npd_start_date
-                  ? `Counts as NPD until ${npdEnds(form.npd_start_date)}, then stops by itself. Reports of earlier months keep showing it as NPD for the days inside the window.`
+                  ? `Counts as NPD up to but not including ${form.npd_end_date || npdEnds(form.npd_start_date)}${form.npd_end_date ? "" : " — three months, unless you change it"}. Reports of earlier months keep showing it as NPD for the days inside the window.`
                   : "Leave blank if this is not a new product. Nothing is assumed from when it was created or first sold."}
               </p>
             </div>
