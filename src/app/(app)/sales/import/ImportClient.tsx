@@ -1,8 +1,8 @@
 "use client"
 
 import { useRef, useState, useTransition } from "react"
-import { UploadChecklist, CheckSlot, type DayMark } from "./Slots"
-import StockList from "./StockList"
+import { UploadChecklist, type DayMark } from "./Slots"
+import NameDifferences, { type NameDifference } from "./NameDifferences"
 import SlotCard from "@/components/records/SlotCard"
 import Unmatched, { type UnmatchedCode } from "./Unmatched"
 import { useRouter } from "next/navigation"
@@ -34,6 +34,7 @@ const baht = (n: number) =>
 
 export default function ImportClient({
   branches, history, marks, month, today, myBranchId, unmatched, mayAddProducts,
+  nameDiffs,
 }: {
   branches: ImportBranch[]
   history: PastImport[]
@@ -47,6 +48,8 @@ export default function ImportClient({
   unmatched: Record<string, UnmatchedCode[]>
   /** admin or manager — the capability the products policy requires. */
   mayAddProducts: boolean
+  /** Products we have whose AdaPOS bill name differs. Empty for a KA. */
+  nameDiffs: NameDifference[]
 }) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -189,7 +192,7 @@ export default function ImportClient({
           n={1}
           title="Sales by bill"
           requirement="Required"
-          blurb="This file is the record — Daily sales, Daily bill, Sales by payment method and Sales by product are all read from it."
+          blurb="The one file. Everything is read from it: the day's sales, how many bills, what sold, the discounts, the payment method, and the product names and prices."
           status={!branch.posExport ? "n/a" : billDays > 0 ? "uploaded" : "missing"}
           detail={!branch.posExport
             ? undefined
@@ -401,43 +404,25 @@ export default function ImportClient({
         branchName={branch.name}
       />
 
-      {/* ── the other three reports ─────────────────────────────────────
-          After the bill upload on purpose: that file is the record and
-          these are a second opinion on it, and a check placed above the
-          thing it checks invites somebody to upload the payment report and
-          wonder why no figures appeared.
+      {/* ── the other three reports are GONE ───────────────────────────
+          The bill report carries everything: the day's sales, the bill
+          count, what sold, the discounts, the payment method, and the
+          product names and prices. A KA uploads that and nothing else.
 
-          ALWAYS SHOWN, even at a branch with no POS. Hiding them there made
-          a manager open Import on a consignment shop and see one upload
-          box with no sign that three others exist — "nothing to upload
-          here" and "this does not exist" look identical when a card is
-          simply absent. The STATUS carries that news instead.
-      */}
-      <div className="grid gap-3 mt-3 md:grid-cols-2">
-        <CheckSlot
-          n={2}
-          kind="payment"
-          title="Sales by payment method"
-          blurb="Checks Sales by payment method against the POS, method by method.
-                 Read and thrown away — nothing is saved."
-          branchId={branchId}
-          posBranch={branch.posExport}
-        />
-        <CheckSlot
-          n={3}
-          kind="product"
-          title="Sales by product"
-          blurb="Checks Sales by product against the POS, SKU by SKU. Expect a
-                 small difference: the POS rounds each bill, we value each line."
-          branchId={branchId}
-          posBranch={branch.posExport}
-        />
-      </div>
-      {/* Slot 4 was shut and is now half open: the QUANTITIES in this file
-          still wait for Warehouse, and the product list in it does not. */}
-      <div className="mt-3">
-        <StockList n={4} mayLoad={mayAddProducts} />
-      </div>
+          The payment and product cards were a SECOND OPINION on figures
+          that have since been proved to agree, and three upload boxes on a
+          phone at the end of a shift is three chances to upload the wrong
+          one. `compareAgainstAdaPos` in compare-actions.ts is kept — the
+          comparison is still worth having the day a figure looks wrong —
+          but nothing routes to it.
+
+          The stock-on-hand loader moved to Setting > Product: it fills the
+          product list in one go and nobody needs it day to day. */}
+
+      {/* Admin and manager only, and EMPTY for everybody else — the page
+          passes no rows rather than rendering a card that explains itself
+          to somebody who cannot act on it. */}
+      <NameDifferences rows={nameDiffs} />
 
       {/* ── history ──────────────────────────────────────────────────────── */}
       <div className="card card-pad mt-3">

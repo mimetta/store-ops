@@ -109,14 +109,59 @@ console.log("\n── a KA is offered no way to add one ──")
   await ka.sb.auth.signOut()
 }
 
+console.log("\n── the price comes from the bill, and a DISCOUNT never does ──")
+{
+  // A second bill for the same code, DISCOUNTED 20%. AdaPOS discounts the
+  // bill and never the line, so the unit price on it is still 990 — but
+  // the probe makes the two bills disagree deliberately to prove the view
+  // prefers the clean one. If the preference ever broke, the suggested
+  // price would become 700 and every future report would carry it.
+  const { rows: [vipBill] } = await db.query(`
+    insert into sales_bills (branch_id, bill_date, bill_number,
+                             gross_amount, discount_amount, net_amount, discount_pct)
+    values ($1, business_today() - 2, 'PROBE-UNMATCHED-VIP', 700, 140, 560, 20)
+    returning id`, [shop.id])
+  await db.query(`
+    insert into sales_bill_lines (bill_id, product_id, sku_text, sku_name,
+                                  quantity, net_amount, unit_price, line_no)
+    values ($1, null, $2, $3, 1, 700, 700, 1)`, [vipBill.id, SKU, ADAPOS_NAME])
+
+  const { rows: [p] } = await db.query(
+    `select price::numeric p, from_undiscounted_bill clean
+       from product_price_from_bills where sku = upper($1)`, [SKU])
+  ck(Number(p.p) === 990,
+     "the suggested price is the UNDISCOUNTED bill's", `฿${p.p}, not ฿700`)
+  ck(p.clean === true, "…and it says so, so it can be checked",
+     "from_undiscounted_bill")
+
+  const html = await (await fetch(`${BASE}/sales/import?branch=${shop.id}`,
+    { headers: { cookie: mgr.cookie } })).text()
+  ck(html.includes('aria-label="Selling price for ' + SKU + '"'),
+     "the add form has an editable selling price")
+  ck(html.includes('value="990"'), "…pre-filled from the bill", "฿990")
+
+  await db.query(`delete from sales_bill_lines where bill_id = $1`, [vipBill.id])
+  await db.query(`delete from sales_bills where id = $1`, [vipBill.id])
+}
+
 console.log("\n── the manager adds it, and the past catches up ──")
 {
   const before = await db.query(
     `select coalesce((select quantity from stock_levels sl join products p on p.id=sl.product_id
        where p.sku=$1), 0) q`, [SKU])
   const r = await mgr.sb.from("products").insert({
-    sku: SKU, name: "Ambient Parfum 100ml, Probe", type: "fg", active: true, source: "manual" })
+    sku: SKU, name: "Ambient Parfum 100ml, Probe", type: "fg", active: true,
+    // What addProductsFromCodes now writes: the bill's list price, and
+    // 'adapos' because the row came out of an AdaPOS file.
+    selling_price: 990, source: "adapos" })
   ck(!r.error, "a manager can create the product", r.error?.message ?? "created")
+
+  const { rows: [pr] } = await db.query(
+    `select selling_price::numeric sp, source from products where sku = $1`, [SKU])
+  ck(Number(pr.sp) === 990, "the new product carries the bill's list price",
+     `฿${pr.sp}`)
+  ck(pr.source === "adapos", "…and records that it came from an AdaPOS file",
+     pr.source)
 
   const { rows: [line] } = await db.query(
     `select product_id is not null adopted from sales_bill_lines where sku_text=$1`, [SKU])

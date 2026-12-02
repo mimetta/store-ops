@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { can, branchScope } from "@/lib/permissions"
 import type { Profile } from "@/types/database"
+import type { NameDifference } from "./NameDifferences"
 import ImportClient, { type ImportBranch, type PastImport } from "./ImportClient"
 import type { DayMark } from "./Slots"
 import type { UnmatchedCode } from "./Unmatched"
@@ -126,6 +127,25 @@ export default async function SalesImportPage() {
     .select("sku_text, sku_name, branch_id, lines, units, amount, first_seen, last_seen")
     .order("amount", { ascending: false })
 
+  // The price the bills say each unknown code sells for, so the add form
+  // arrives pre-filled. 108: AdaPOS discounts the BILL and never the line,
+  // so a line's unit_price is the list price — measured, not assumed — and
+  // a discount can never reach the product list as a price.
+  const unmatchedSkus = [...new Set(
+    ((unmatchedRows ?? []) as { sku_text: string }[]).map((r) => r.sku_text.toUpperCase()))]
+  const priceBySku = new Map<string, { price: number; clean: boolean }>()
+  if (unmatchedSkus.length) {
+    const { data: prices } = await supabase
+      .from("product_price_from_bills")
+      .select("sku, price, from_undiscounted_bill")
+      .in("sku", unmatchedSkus)
+    for (const r of (prices ?? []) as {
+      sku: string; price: number; from_undiscounted_bill: boolean
+    }[]) {
+      priceBySku.set(r.sku, { price: Number(r.price), clean: r.from_undiscounted_bill })
+    }
+  }
+
   const unmatchedByBranch: Record<string, UnmatchedCode[]> = {}
   for (const r of (unmatchedRows ?? []) as {
     sku_text: string; sku_name: string | null; branch_id: string
@@ -136,8 +156,28 @@ export default async function SalesImportPage() {
       sku: r.sku_text, name: r.sku_name,
       lines: Number(r.lines), units: Number(r.units), amount: Number(r.amount),
       firstSeen: r.first_seen, lastSeen: r.last_seen,
+      price: priceBySku.get(r.sku_text.toUpperCase())?.price ?? null,
+      priceFromCleanBill: priceBySku.get(r.sku_text.toUpperCase())?.clean ?? null,
     }
     unmatchedByBranch[r.branch_id] = [...(unmatchedByBranch[r.branch_id] ?? []), row]
+  }
+
+  // Products we already have that AdaPOS calls something else. Read only
+  // for somebody who could act on it — a KA gets an empty list, so the
+  // card renders nothing rather than explaining itself to them.
+  let nameDiffs: NameDifference[] = []
+  if (can(profile, "settings")) {
+    const { data: diffs } = await supabase
+      .from("bill_name_differences")
+      .select("product_id, sku, our_name, adapos_name, last_seen_on")
+      .order("last_seen_on", { ascending: false })
+    nameDiffs = ((diffs ?? []) as {
+      product_id: string; sku: string; our_name: string
+      adapos_name: string; last_seen_on: string
+    }[]).map((r) => ({
+      productId: r.product_id, sku: r.sku, ourName: r.our_name,
+      adaposName: r.adapos_name, lastSeenOn: r.last_seen_on,
+    }))
   }
 
   const marks: Record<string, DayMark[]> = {}
@@ -172,6 +212,7 @@ export default async function SalesImportPage() {
       myBranchId={mine.find((m) => m.is_home)?.branch_id ?? profile?.branch_id ?? null}
       unmatched={unmatchedByBranch}
       mayAddProducts={can(profile, "settings")}
+      nameDiffs={nameDiffs}
     />
   )
 }

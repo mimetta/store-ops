@@ -1,6 +1,7 @@
 import SettingsBody from "../SettingsBody"
 import { createClient } from "@/lib/supabase/server"
 import NotInAdapos, { type OrphanProduct } from "./NotInAdapos"
+import StockList from "@/app/(app)/sales/import/StockList"
 import { can } from "@/lib/permissions"
 import { currentProfile } from "@/lib/records"
 
@@ -33,25 +34,45 @@ export default async function Page() {
   // `products_not_in_adapos` is security_invoker, so this read is scoped by
   // the reader's own permissions rather than the view owner's.
   const supabase = createClient()
-  const { data } = await supabase
-    .from("products_not_in_adapos")
-    .select("id, sku, name, type, grouping, on_count_list")
-    .order("grouping")
-    .order("name")
+  const [{ data }, { data: span }] = await Promise.all([
+    supabase
+      .from("products_to_review")
+      .select("id, sku, name, type, grouping, on_count_list, last_bill_date, last_stock_file_date, may_switch_off")
+      .order("grouping")
+      .order("name"),
+    supabase
+      .from("bill_history_span")
+      .select("days_spanned, ninety_days_in")
+      .maybeSingle(),
+  ])
+  const history = span as { days_spanned: number; ninety_days_in: boolean } | null
 
   const rows: OrphanProduct[] = ((data ?? []) as {
     id: string; sku: string; name: string; type: string | null
     grouping: string; on_count_list: boolean
+    last_bill_date: string | null; last_stock_file_date: string | null
+    may_switch_off: boolean
   }[]).map((r) => ({
     id: r.id, sku: r.sku, name: r.name, type: r.type,
     grouping: r.grouping, onCountList: r.on_count_list,
+    lastBillDate: r.last_bill_date, lastStockFileDate: r.last_stock_file_date,
+    maySwitchOff: r.may_switch_off,
   }))
 
   return (
     <>
       <SettingsBody only="fg" />
       <div className="p-4 md:p-6 max-w-5xl mx-auto pt-0">
-        <NotInAdapos rows={rows} mayManage={can(profile, "settings")} />
+        {/* The stock-on-hand loader lives HERE, not on Import. A KA uploads
+            the bill report and nothing else; this fills the product list in
+            one go and nobody needs it day to day. */}
+        <StockList n={1} mayLoad={can(profile, "settings")} optional />
+        <NotInAdapos
+          rows={rows}
+          mayManage={can(profile, "settings")}
+          billDays={Number(history?.days_spanned ?? 0)}
+          ninetyDaysIn={!!history?.ninety_days_in}
+        />
       </div>
     </>
   )

@@ -38,6 +38,10 @@ export interface UnmatchedCode {
   amount: number
   firstSeen: string
   lastSeen: string
+  /** What the bills say it sells for. Null when no bill gave a unit price. */
+  price: number | null
+  /** True when that price came from a bill carrying NO discount. */
+  priceFromCleanBill: boolean | null
 }
 
 const money = (n: number) =>
@@ -55,6 +59,13 @@ export default function Unmatched({ codes, mayAdd, branchName }: {
   const [names, setNames] = useState<Record<string, string>>(
     Object.fromEntries(codes.map((c) => [c.sku, c.name ?? ""])))
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  // Pre-filled from the bill's unit price and EDITABLE, like the name.
+  // Blank is a real answer — "we do not know what this sells for" — and is
+  // saved as no price rather than as 0. An invented price is worse than a
+  // missing one: it looks answered. (015 dropped `unit DEFAULT 'piece'` for
+  // exactly this, and 060 dropped `reorder_threshold DEFAULT 20`.)
+  const [prices, setPrices] = useState<Record<string, string>>(
+    Object.fromEntries(codes.map((c) => [c.sku, c.price === null ? "" : String(c.price)])))
 
   if (codes.length === 0) return null
 
@@ -65,7 +76,12 @@ export default function Unmatched({ codes, mayAdd, branchName }: {
     setMsg(null)
     start(async () => {
       const r = await addProductsFromCodes(
-        picked.map((c) => ({ sku: c.sku, name: names[c.sku] ?? "" })))
+        picked.map((c) => ({
+          sku: c.sku,
+          name: names[c.sku] ?? "",
+          price: (prices[c.sku] ?? "").trim() === ""
+            ? null : Number(prices[c.sku]),
+        })))
       if (!r.ok) { setMsg({ ok: false, text: r.error ?? "Could not add them." }); return }
       setChosen(new Set())
       setMsg({
@@ -105,6 +121,7 @@ export default function Unmatched({ codes, mayAdd, branchName }: {
               {mayAdd && <th className="py-1.5 w-8"></th>}
               <th className="py-1.5">Code</th>
               <th className="py-1.5">Name {mayAdd && <span className="text-subtle">(editable)</span>}</th>
+              <th className="py-1.5 text-right">Selling price</th>
               <th className="py-1.5 text-right">Units</th>
               <th className="py-1.5 text-right">Value</th>
               <th className="py-1.5">Seen</th>
@@ -144,6 +161,35 @@ export default function Unmatched({ codes, mayAdd, branchName }: {
                       />
                     ) : (
                       c.name ?? <span className="text-subtle">no name on the file</span>
+                    )}
+                  </td>
+                  {/* Pre-filled from the bill's unit price. AdaPOS discounts
+                      the BILL, never the line, so this is the list price and
+                      not what one customer happened to pay — measured on the
+                      real imports (108). Where a code has only ever appeared
+                      on a discounted bill, that is SAID rather than hidden. */}
+                  <td className="py-2 text-right">
+                    {mayAdd ? (
+                      <>
+                        <input
+                          type="number" inputMode="decimal" min="0" step="0.01"
+                          value={prices[c.sku] ?? ""}
+                          onChange={(e) =>
+                            setPrices((n) => ({ ...n, [c.sku]: e.target.value }))}
+                          placeholder={c.price === null ? "no price on the bills" : undefined}
+                          aria-label={`Selling price for ${c.sku}`}
+                          className="input w-[110px] text-right num-c"
+                        />
+                        {c.price !== null && c.priceFromCleanBill === false && (
+                          <span className="block text-[10px] text-amber-70 mt-0.5">
+                            from a discounted bill — check it
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      c.price === null
+                        ? <span className="text-subtle">—</span>
+                        : <span className="num-c">{money(c.price)}</span>
                     )}
                   </td>
                   <td className="py-2 text-right num-c">{c.units}</td>

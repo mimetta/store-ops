@@ -34,6 +34,11 @@ import type { Profile } from "@/types/database"
 export interface NewProduct {
   sku: string
   name: string
+  /** Pre-filled from the bill's unit price, and editable before saving.
+   *  Null means nobody gave one — stored as no price rather than as 0,
+   *  because an invented price is worse than a missing one: it looks
+   *  answered. Same rule 015 applied to `unit`. */
+  price?: number | null
 }
 
 export interface AddProductsResult {
@@ -59,7 +64,12 @@ export async function addProductsFromCodes(
   }
 
   const clean = rows
-    .map((r) => ({ sku: r.sku.trim(), name: r.name.trim() }))
+    .map((r) => ({
+      sku: r.sku.trim(),
+      name: r.name.trim(),
+      price: r.price === undefined || r.price === null || Number.isNaN(r.price)
+        ? null : r.price,
+    }))
     .filter((r) => r.sku !== "")
   if (!clean.length) return { ok: false, error: "Nothing to add." }
 
@@ -101,10 +111,16 @@ export async function addProductsFromCodes(
       // guessing wrong here would be refused rather than silently odd.
       type: "fg",
       active: true,
-      // 'manual' is the default and is correct: a PERSON created this row.
-      // `source` records who CREATED a product, which is why the AccCloud
-      // sync was changed to stop restamping it.
-      source: "manual",
+      // Pre-filled from the bill's unit price and confirmed by a person.
+      // AdaPOS discounts the BILL and never the line — measured on the real
+      // imports, see 108 — so a line's unit_price is the list price and a
+      // discount can never arrive here as the price. Null when the bills
+      // gave none: no price beats an invented one.
+      selling_price: r.price,
+      // 'adapos' (105): the row was created from an AdaPOS file. The person
+      // confirmed it and may have corrected the name, but the code, the
+      // name and now the price all came out of the bill report.
+      source: "adapos",
     })))
   if (error) return { ok: false, error: error.message }
 

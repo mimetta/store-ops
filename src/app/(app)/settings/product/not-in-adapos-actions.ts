@@ -44,13 +44,17 @@ export async function switchOffNotInAdapos(ids: string[]): Promise<SwitchOffResu
   }
   if (!ids.length) return { ok: false, error: "Nothing was ticked." }
 
-  // Re-read the view. Only a product it currently reports as 'other' may be
-  // switched off here — so a consumable, or a product that has since turned
-  // up in an AdaPOS file, cannot be switched off by a stale page.
+  // Re-read the view rather than trusting the ids posted here.
+  //
+  // `may_switch_off` is the view's own brake and carries all three rules:
+  // not a consumable of ours, not seen by any AdaPOS file in 90 days, and
+  // 90 days of bills actually imported to have been absent from. One
+  // definition, in the database, so a stale page cannot beat it and this
+  // action cannot drift from the screen.
   const { data: offerable, error: readErr } = await sb
-    .from("products_not_in_adapos")
+    .from("products_to_review")
     .select("id")
-    .eq("grouping", "other")
+    .eq("may_switch_off", true)
     .in("id", ids)
   if (readErr) return { ok: false, error: `Could not re-check the list: ${readErr.message}` }
 
@@ -58,8 +62,9 @@ export async function switchOffNotInAdapos(ids: string[]): Promise<SwitchOffResu
   const refused = ids.filter((i) => !allowed.has(i))
   if (allowed.size === 0) {
     return { ok: false, error:
-      "None of those can be switched off here any more — they are consumables, " +
-      "or an AdaPOS file has since carried them. Nothing was changed.", refused }
+      "None of those can be switched off — they are consumables, an AdaPOS " +
+      "file has since carried them, or there is not yet 90 days of bill " +
+      "history to call anything discontinued. Nothing was changed.", refused }
   }
 
   const { data, error } = await sb.from("products")

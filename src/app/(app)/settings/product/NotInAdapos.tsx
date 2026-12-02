@@ -34,11 +34,22 @@ export interface OrphanProduct {
   type: string | null
   grouping: string
   onCountList: boolean
+  /** Last date a bill carried it. Null means no bill ever has. */
+  lastBillDate: string | null
+  /** Last date a stock-on-hand file carried it. */
+  lastStockFileDate: string | null
+  /** The view's own brake — consumable, seen recently, or not enough
+   *  bill history yet. Never recomputed here: one definition, in the
+   *  database, where the action re-reads it too. */
+  maySwitchOff: boolean
 }
 
-export default function NotInAdapos({ rows, mayManage }: {
+export default function NotInAdapos({ rows, mayManage, billDays, ninetyDaysIn }: {
   rows: OrphanProduct[]
   mayManage: boolean
+  /** How many days of bills have been imported, at all. */
+  billDays: number
+  ninetyDaysIn: boolean
 }) {
   const router = useRouter()
   const [busy, start] = useTransition()
@@ -48,6 +59,10 @@ export default function NotInAdapos({ rows, mayManage }: {
 
   const consumables = rows.filter((r) => r.grouping === "consumable")
   const others = rows.filter((r) => r.grouping === "other")
+  // Only what the DATABASE says may be switched off. A row the view has
+  // braked is still listed — the question "when was this last seen" is
+  // worth answering either way — but it carries no tick box.
+  const switchable = others.filter((r) => r.maySwitchOff)
 
   function switchOff() {
     setMsg(null)
@@ -90,10 +105,25 @@ export default function NotInAdapos({ rows, mayManage }: {
       </div>
       <p className="text-[13px] text-muted mb-3">
         AdaPOS is the product master. These are active products that no AdaPOS
-        file has ever carried — neither a bill nor a stock-on-hand report. Load
-        a stock-on-hand report for each shop first, or this list will name
-        products AdaPOS does have.
+        file — bill or stock-on-hand report — has carried for 90 days. A
+        product that sold last week is not here at all.
       </p>
+
+      {/* The brake, said plainly. A product unsold for 90 days and a
+          product unsold for 90 days IN A DATABASE THAT ONLY HOLDS THREE
+          WEEKS OF BILLS look identical, and only one of them is evidence. */}
+      {!ninetyDaysIn && (
+        <div className="note note-a mb-3">
+          <span aria-hidden="true">!</span>
+          <span>
+            Only {billDays} day{billDays === 1 ? "" : "s"} of bills have been
+            imported. Nothing can be switched off until there are 90 — until
+            then a product that simply has not sold yet looks exactly like one
+            that is finished. The list below is worth reading; the switch-off
+            opens once the history is there.
+          </span>
+        </div>
+      )}
 
       {msg && (
         <div className={`note ${msg.ok ? "note-g" : "note-r"} mb-3`}>
@@ -152,14 +182,14 @@ export default function NotInAdapos({ rows, mayManage }: {
             <p className="text-[11px] text-subtle uppercase tracking-wide flex-1">
               Everything else ({others.length})
             </p>
-            {mayManage && (
+            {mayManage && switchable.length > 0 && (
               <button
                 type="button"
-                onClick={() => setOff(off.size === others.length
-                  ? new Set() : new Set(others.map((r) => r.id)))}
+                onClick={() => setOff(off.size === switchable.length
+                  ? new Set() : new Set(switchable.map((r) => r.id)))}
                 className="text-[12px] text-brown underline"
               >
-                {off.size === others.length ? "Tick none" : "Tick all"}
+                {off.size === switchable.length ? "Tick none" : "Tick all"}
               </button>
             )}
           </div>
@@ -170,7 +200,8 @@ export default function NotInAdapos({ rows, mayManage }: {
                   {mayManage && <th className="py-1.5 pr-2 font-medium w-8"> </th>}
                   <th className="py-1.5 pr-2 font-medium">Code</th>
                   <th className="py-1.5 pr-2 font-medium">Name</th>
-                  <th className="py-1.5 font-medium">Type</th>
+                  <th className="py-1.5 pr-2 font-medium">Type</th>
+                  <th className="py-1.5 font-medium">Last seen</th>
                 </tr>
               </thead>
               <tbody>
@@ -178,17 +209,23 @@ export default function NotInAdapos({ rows, mayManage }: {
                   <tr key={r.id} className="border-t border-sand">
                     {mayManage && (
                       <td className="py-1.5 pr-2">
-                        <input
-                          type="checkbox"
-                          checked={off.has(r.id)}
-                          onChange={(e) => {
-                            const n = new Set(off)
-                            if (e.target.checked) n.add(r.id)
-                            else n.delete(r.id)
-                            setOff(n)
-                          }}
-                          aria-label={`Switch off ${r.sku}`}
-                        />
+                        {/* No tick box at all when the view has braked it.
+                            A DISABLED box invites "why can I not press
+                            this"; an absent one with the reason above it
+                            does not. */}
+                        {r.maySwitchOff ? (
+                          <input
+                            type="checkbox"
+                            checked={off.has(r.id)}
+                            onChange={(e) => {
+                              const n = new Set(off)
+                              if (e.target.checked) n.add(r.id)
+                              else n.delete(r.id)
+                              setOff(n)
+                            }}
+                            aria-label={`Switch off ${r.sku}`}
+                          />
+                        ) : null}
                       </td>
                     )}
                     <td className="py-1.5 pr-2 whitespace-nowrap num-c">{r.sku}</td>
@@ -196,7 +233,18 @@ export default function NotInAdapos({ rows, mayManage }: {
                     {/* A product with no type is shown as such rather than as
                         a blank cell — 173 of UAT's carry none, and "we never
                         said" is a different answer from "finished good". */}
-                    <td className="py-1.5 text-muted">{r.type ?? "not set"}</td>
+                    <td className="py-1.5 pr-2 text-muted">{r.type ?? "not set"}</td>
+                    {/* Both answers, because they mean different things: a
+                        bill says it SOLD, a stock file says AdaPOS carries
+                        it. "never" is its own answer, not a blank. */}
+                    <td className="py-1.5 text-muted text-[11px]">
+                      {r.lastBillDate
+                        ? `bill ${r.lastBillDate}`
+                        : <span className="text-subtle">never on a bill</span>}
+                      {r.lastStockFileDate && (
+                        <span className="block">stock file {r.lastStockFileDate}</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -210,6 +258,7 @@ export default function NotInAdapos({ rows, mayManage }: {
               className="btn-primary w-full mt-3"
             >
               {busy ? "Switching off…"
+                : !ninetyDaysIn ? "Not enough bill history yet"
                 : off.size === 0 ? "Nothing ticked"
                 : `Switch off ${off.size} product${off.size === 1 ? "" : "s"}`}
             </button>

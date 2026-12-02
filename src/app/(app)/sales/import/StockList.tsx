@@ -55,10 +55,13 @@ const money = (n: number | null) =>
   n === null ? "—" : "฿" + n.toLocaleString("en-GB",
     { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export default function StockList({ n, mayLoad }: {
+export default function StockList({ n, mayLoad, optional }: {
   n: number
   /** admin or manager — the capability the products policy requires. */
   mayLoad: boolean
+  /** True in its home on Setting > Product: a one-off that fills the
+   *  product list, not part of anybody's day. */
+  optional?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, start] = useTransition()
@@ -140,7 +143,7 @@ export default function StockList({ n, mayLoad }: {
   return (
     <SlotCard
       n={n}
-      title="Stock on hand"
+      title={optional ? "Fill the product list from AdaPOS" : "Stock on hand"}
       requirement={mayLoad ? "Optional" : null}
       blurb={
         "AdaPOS is the product master: its code, name and selling price win. " +

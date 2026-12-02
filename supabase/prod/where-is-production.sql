@@ -214,6 +214,14 @@ with artefact(seq, migration, kind, what, present) as (values
   -- Detected from the CHECK's own text, which is the only catalogue trace
   -- a widened constraint leaves. A row holding source='adapos' would be a
   -- fact about today's data, not about whether the migration ran.
+  ('108', '108', 'schema', 'the bill report is the one file',
+    to_regclass('public.products_to_review') is not null
+    and to_regclass('public.bill_name_differences') is not null
+    and to_regclass('public.product_price_from_bills') is not null
+    and to_regclass('public.bill_history_span') is not null
+    -- 108 REPLACES 107's blunter view; its absence is the migration having
+    -- run, not a missing object.
+    and to_regclass('public.products_not_in_adapos') is null),
   ('107', '107', 'schema', 'AdaPOS is the product master',
     (select count(*) from information_schema.columns
       where table_schema='public' and table_name='products'

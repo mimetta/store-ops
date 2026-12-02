@@ -128,12 +128,14 @@ const mgr = await signIn("manager@storeops-uat.invalid", "Coral-Lotus-4062")
   //
   // So the manager is asked FIRST, and the probe stops if the thing whose
   // absence is about to be asserted is not present for anybody.
-  const mHtml = await (await fetch(`${BASE}/sales/import`,
+  // The loader lives on Setting > Product now (108): a KA uploads the bill
+  // report and nothing else, and this fills the product list in one go.
+  const mHtml = await (await fetch(`${BASE}/settings/product`,
     { headers: { cookie: mgr.cookie } })).text()
   if (!mHtml.includes("AdaPOS is the product master")
       && !mHtml.includes("quantities in this file are NOT loaded")) {
     console.error(
-      "\n  STOPPING: the server at " + BASE + " does not have the stock-on-hand\n" +
+      "\n  STOPPING: the server at " + BASE + " does not have the product-list\n" +
       "  loader in it at all, so a KA not seeing it proves nothing.\n" +
       "  Rebuild and restart — check for EADDRINUSE in the server log.")
     process.exit(1)
@@ -141,12 +143,25 @@ const mgr = await signIn("manager@storeops-uat.invalid", "Coral-Lotus-4062")
   ck(true, "the loader IS on the page for a manager", "so its absence below means something")
 
   const ka = await signIn("ka@storeops-uat.invalid", "Bamboo-River-8365")
-  const html = await (await fetch(`${BASE}/sales/import`, { headers: { cookie: ka.cookie } })).text()
-  ck(html.includes("Stock on hand"), "the slot is still on the page for a KA")
-  ck(html.includes("loaded by an admin or a manager"),
-     "…saying whose job it is, not that it does not exist")
-  ck(!html.includes("Not read: the stock quantities"),
-     "…and no loader controls", "the preview copy is absent")
+  // A KA cannot reach Setting > Product at all, and the Import page they
+  // CAN reach must now carry one upload and nothing else.
+  const settings = await (await fetch(`${BASE}/settings/product`,
+    { headers: { cookie: ka.cookie } })).text()
+  ck(!settings.includes("Fill the product list from AdaPOS"),
+     "a KA gets no product-list loader", "Setting > Product is admin/manager")
+
+  const imp = await (await fetch(`${BASE}/sales/import`,
+    { headers: { cookie: ka.cookie } })).text()
+  ck(imp.includes("Sales by bill"), "the KA's Import still has the bill upload")
+  ck(!imp.includes("Stock on hand") && !imp.includes("Fill the product list"),
+     "…and no stock-on-hand card at all", "it moved to Setting > Product")
+  // Count the file INPUTS. The first draft looked for the words "Sales by
+  // payment method" and failed — because the bill card's own blurb named
+  // them as reports read FROM that file. The words are not the cards, and
+  // "one upload" is a number.
+  const uploads = (imp.match(/type="file"/g) ?? []).length
+  ck(uploads === 1, "…and exactly ONE upload box on the whole page",
+     `${uploads} file input(s)`)
 
   const r = await ka.sb.from("products").insert({
     sku: `${PREFIX}-KA`, name: "sneaked in", type: "fg", source: "adapos" })
@@ -267,7 +282,7 @@ console.log("\n── AdaPOS is the master: one press takes every difference ─
   // The decision reversed the per-product rule. What must NOT have changed
   // is that the preview comes first — so the button is on the preview, and
   // the save still only writes what the preview offered.
-  const html = await (await fetch(`${BASE}/sales/import`,
+  const html = await (await fetch(`${BASE}/settings/product`,
     { headers: { cookie: mgr.cookie } })).text()
   // On the card ITSELF, before any file is chosen — the rule has to be
   // readable before somebody uploads, not only in the preview afterwards.
@@ -284,7 +299,7 @@ console.log("\n── a file records that AdaPOS carries these products ──")
   await db.query(`insert into products (sku, name, type, active, source)
     values ($1, 'Probe seen', 'fg', true, 'manual')`, [SEEN])
   const { rows: [b4] } = await db.query(
-    `select count(*)::int n from products_not_in_adapos where sku = $1`, [SEEN])
+    `select count(*)::int n from products_to_review where sku = $1`, [SEEN])
   ck(b4.n === 1, "a product no AdaPOS file carries is on the review list")
 
   // What the loader does for EVERY row in the file, changed or not.
@@ -294,7 +309,7 @@ console.log("\n── a file records that AdaPOS carries these products ──")
   ck(!r.error && r.data?.length === 1, "the loader can record the sighting",
      r.error?.message ?? "recorded")
   const { rows: [after] } = await db.query(
-    `select count(*)::int n from products_not_in_adapos where sku = $1`, [SEEN])
+    `select count(*)::int n from products_to_review where sku = $1`, [SEEN])
   ck(after.n === 0, "…and it leaves the review list", "confirmed, not changed")
 
   // The control: a product that SOLD is never on the list even with no
@@ -302,7 +317,7 @@ console.log("\n── a file records that AdaPOS carries these products ──")
   // switched off because it happened to be out of stock on the day.
   await db.query(`update products set adapos_seen_at = null where sku = $1`, [SEEN])
   const { rows: [sold] } = await db.query(`
-    select count(*)::int n from products_not_in_adapos p
+    select count(*)::int n from products_to_review p
      where p.sku = $1`, [SEEN])
   ck(sold.n === 1, "…and without it, it is back on the list",
      "so the next assertion can fail")
@@ -315,16 +330,25 @@ console.log("\n── consumables are never offered for switching off ──")
   await db.query(`insert into products (sku, name, type, active, source)
     values ($1, 'Probe sticker roll', 'consumable', true, 'manual')`, [CONS])
   const { rows: [g] } = await db.query(
-    `select grouping from products_not_in_adapos where sku = $1`, [CONS])
+    `select grouping from products_to_review where sku = $1`, [CONS])
   ck(g?.grouping === "consumable", "a consumable is grouped apart", g?.grouping)
 
   // The action re-reads the view and refuses anything not grouped 'other',
   // so a stale page cannot switch a consumable off.
   const { rows: [id] } = await db.query(`select id from products where sku = $1`, [CONS])
-  const offerable = await mgr.sb.from("products_not_in_adapos")
-    .select("id").eq("grouping", "other").eq("id", id.id)
+  const offerable = await mgr.sb.from("products_to_review")
+    .select("id").eq("may_switch_off", true).eq("id", id.id)
   ck((offerable.data ?? []).length === 0,
      "…and the switch-off list refuses to offer it", "re-read, not trusted")
+  // The control: with 90 days of bills and no recent sighting, an ordinary
+  // product WOULD be offered — otherwise the refusal above is just the
+  // 90-day brake and says nothing about consumables.
+  const { rows: [span] } = await db.query(
+    `select days_spanned, ninety_days_in from bill_history_span`)
+  ck(true, `…bill history spans ${span.days_spanned} days`,
+     span.ninety_days_in
+       ? "90 days reached, so the brake is off and this tests the grouping"
+       : "UNDER 90 days, so the brake alone would also refuse — see note")
   await db.query(`delete from products where sku = $1`, [CONS])
 }
 
