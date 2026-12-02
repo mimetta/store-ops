@@ -120,6 +120,38 @@ What is missing is in the screen: `src/app/(app)/shifts/page.tsx:103` loads
 | S1 | **Shift filter so a person sees only their own roster** | a view filter, not a permission change — `shifts.view_own` already exists and every gate is `shifts.manage OR shifts.view_own` |
 | S2 | **Copy-paste report format for LINE** | plain-text rendering of an existing report. No schema |
 
+## DECIDED — AdaPOS is the product master (2026-12-02)
+
+From the business. AdaPOS's code, name and selling price win; Store Ops adds
+by hand only what AdaPOS does not carry.
+
+**Reverses** the per-product rule the stock-on-hand loader shipped with
+("never overwrite a hand-set name or price without it being chosen"). The
+preview survives; the per-product question does not — "Use AdaPOS for all"
+takes every difference in one press.
+
+How a product arrives, in precedence order:
+
+| | |
+|---|---|
+| Stock-on-hand loader (Import slot 4) | the bulk path — code, name, selling price, never quantities |
+| Import's unknown-codes card | a code on a bill we do not have, with AdaPOS's name |
+| Setting › Product | the EXCEPTIONS only |
+
+**No AccCloud product sync, now or later** — unchanged, and this is what
+replaces it.
+
+Consumables — bags, papers, stickers, and anything on the weekly count list
+— stay as typed products regardless, and are never offered for switching
+off. Everything else that no AdaPOS file has ever carried can be switched
+off in one step on Setting › Product. Off, never deleted: history points at
+those rows.
+
+Still open, and needed before the review list means anything on production:
+**a stock-on-hand report has to be loaded for every shop that has one.**
+Until Song Wat's and Talat Noi's are in, the list will name products AdaPOS
+does have. The screen says so.
+
 ## DECIDED
 
 - **Do not build the AccCloud warehouse stock sync.** Product sync stays.

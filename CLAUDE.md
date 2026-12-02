@@ -2166,6 +2166,63 @@ and the only one with its own handling rule:
 - Overtime stores the **multiplier that was applied**, not a rule to re-derive
   it. A rule change must not silently rewrite last month's approved overtime.
 
+## AdaPOS is the product master
+
+**DECIDED 2026-12-02, by the owner.** AdaPOS's code, name and selling price
+win. Store Ops adds by hand only what AdaPOS does not carry.
+
+**This REVERSES the rule the stock-on-hand loader was built to**, and the
+reversal is written down rather than quietly applied. That rule was: never
+overwrite a name or price somebody set by hand without it being shown and
+chosen, per product. What survives is the LOOK — the preview still comes
+first and nothing is written until a button is pressed. What goes is the
+per-product question, because the answer is now known in advance:
+"Use AdaPOS for all" accepts every difference in one press.
+
+Where AdaPOS and Store Ops disagree about a name or a price, **AdaPOS is
+right by decision, not by evidence.** Anyone reading `StockList.tsx` or
+`107` will find the old reasoning quoted there with the same note.
+
+### How a product arrives, in order of precedence
+
+| | |
+|---|---|
+| **Stock-on-hand loader** | the bulk path. Import slot 4, admin or manager. Code, name, selling price — never the quantities |
+| **Import's unknown-codes card** | a code arrives on a bill that we do not have. Added with AdaPOS's name, editable, confirmed |
+| **Setting › Product** | the EXCEPTIONS only — consumables, and anything AdaPOS genuinely does not carry |
+
+### "AdaPOS does not have this" needs two sources, not one
+
+`products_not_in_adapos` (107) asks whether ANY AdaPOS file has ever carried
+a product, and it has to consult both:
+
+- **bills** — `sales_bill_lines`, by `product_id` and by `sku_text`, because
+  an unadopted code is still a code AdaPOS sent
+- **stock-on-hand** — `products.adapos_seen_at`, stamped for EVERY row in a
+  loaded file, not only the rows that changed
+
+Using only the second would list a product that sold last month and happens
+to be out of stock today — and that list has a one-press "switch off"
+beside it. The probe asserts a sold product never appears, and asserts it
+in both directions so the test can fail.
+
+`adapos_seen_at` is deliberately NOT `last_synced_at`, which means "seen in
+AccCloud" and belongs to a sync that is closed for good.
+
+### Consumables are ours, and are never offered for switching off
+
+Bags, papers, stickers and anything on the weekly count list
+(`countable_products`) stay as typed products whether or not AdaPOS carries
+them — AdaPOS sells finished goods and knows nothing about a roll of
+stickers. The grouping lives in the VIEW, not in the screen, and
+`switchOffNotInAdapos` RE-READS it rather than trusting the ids posted to
+it: a list from a browser is a request, not a fact.
+
+**Switched off, never deleted.** `active = false`. 058 and 059 already make
+deletion impossible — every key pointing at a product is RESTRICT — and
+that is the behaviour wanted: a product that sold once is part of a bill
+somebody was given.
+
 ## A shop with no AdaPOS file never gives a VIP discount
 
 **DECIDED 2026-12-01, by the owner, and it is a business fact — not

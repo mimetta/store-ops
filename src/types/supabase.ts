@@ -1130,6 +1130,13 @@ export type Database = {
             foreignKeyName: "delivery_lines_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -1677,6 +1684,13 @@ export type Database = {
             foreignKeyName: "fg_stock_withdrawals_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fg_stock_withdrawals_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -2063,6 +2077,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "npd_daily_sales_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
             referencedColumns: ["id"]
           },
           {
@@ -2537,6 +2558,13 @@ export type Database = {
             foreignKeyName: "product_pack_factors_sku_fkey"
             columns: ["sku"]
             isOneToOne: true
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "product_pack_factors_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: true
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["sku"]
           },
@@ -2646,6 +2674,13 @@ export type Database = {
             foreignKeyName: "product_reorder_points_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_reorder_points_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -2690,6 +2725,8 @@ export type Database = {
         Row: {
           acccloud_master_id: number | null
           active: boolean | null
+          adapos_seen_at: string | null
+          adapos_seen_in: string | null
           category: string | null
           cost_price: number | null
           created_at: string | null
@@ -2715,6 +2752,8 @@ export type Database = {
         Insert: {
           acccloud_master_id?: number | null
           active?: boolean | null
+          adapos_seen_at?: string | null
+          adapos_seen_in?: string | null
           category?: string | null
           cost_price?: number | null
           created_at?: string | null
@@ -2740,6 +2779,8 @@ export type Database = {
         Update: {
           acccloud_master_id?: number | null
           active?: boolean | null
+          adapos_seen_at?: string | null
+          adapos_seen_in?: string | null
           category?: string | null
           cost_price?: number | null
           created_at?: string | null
@@ -3097,6 +3138,13 @@ export type Database = {
             foreignKeyName: "sales_bill_lines_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_bill_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -3415,6 +3463,13 @@ export type Database = {
             foreignKeyName: "sales_posting_lines_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_posting_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -3582,6 +3637,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_records_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
             referencedColumns: ["id"]
           },
           {
@@ -4099,6 +4161,13 @@ export type Database = {
             foreignKeyName: "stock_adjustments_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_adjustments_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -4275,6 +4344,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
             referencedColumns: ["id"]
           },
           {
@@ -4598,6 +4674,13 @@ export type Database = {
             foreignKeyName: "stock_levels_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_levels_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -4708,6 +4791,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
             referencedColumns: ["id"]
           },
           {
@@ -4960,6 +5050,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
             referencedColumns: ["id"]
           },
           {
@@ -5666,6 +5763,13 @@ export type Database = {
             foreignKeyName: "product_pack_factors_sku_fkey"
             columns: ["sku"]
             isOneToOne: true
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "product_pack_factors_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: true
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["sku"]
           },
@@ -5699,6 +5803,42 @@ export type Database = {
           group_code: string | null
           product_id: string | null
           sku: string | null
+        }
+        Relationships: []
+      }
+      products_not_in_adapos: {
+        Row: {
+          created_at: string | null
+          grouping: string | null
+          id: string | null
+          name: string | null
+          on_count_list: boolean | null
+          selling_price: number | null
+          sku: string | null
+          source: string | null
+          type: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          grouping?: never
+          id?: string | null
+          name?: string | null
+          on_count_list?: never
+          selling_price?: number | null
+          sku?: string | null
+          source?: string | null
+          type?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          grouping?: never
+          id?: string | null
+          name?: string | null
+          on_count_list?: never
+          selling_price?: number | null
+          sku?: string | null
+          source?: string | null
+          type?: string | null
         }
         Relationships: []
       }
@@ -5800,6 +5940,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_bill_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
             referencedColumns: ["id"]
           },
           {
@@ -5926,6 +6073,13 @@ export type Database = {
             foreignKeyName: "sales_posting_lines_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_posting_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -6003,6 +6157,13 @@ export type Database = {
             foreignKeyName: "sales_bill_lines_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_bill_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -6052,6 +6213,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_bill_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
             referencedColumns: ["id"]
           },
           {
@@ -6156,6 +6324,13 @@ export type Database = {
             foreignKeyName: "stock_levels_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_levels_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products_without_selling_price"
             referencedColumns: ["id"]
           },
@@ -6250,6 +6425,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_not_in_adapos"
             referencedColumns: ["id"]
           },
           {

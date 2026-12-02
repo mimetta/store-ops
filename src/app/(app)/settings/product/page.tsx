@@ -1,4 +1,6 @@
 import SettingsBody from "../SettingsBody"
+import { createClient } from "@/lib/supabase/server"
+import NotInAdapos, { type OrphanProduct } from "./NotInAdapos"
 import { can } from "@/lib/permissions"
 import { currentProfile } from "@/lib/records"
 
@@ -25,5 +27,32 @@ export default async function Page() {
       </div>
     )
   }
-  return <SettingsBody only="fg" />
+  // AdaPOS is the product master (107), so this page is where the
+  // exceptions are reviewed: what we carry that AdaPOS does not.
+  //
+  // `products_not_in_adapos` is security_invoker, so this read is scoped by
+  // the reader's own permissions rather than the view owner's.
+  const supabase = createClient()
+  const { data } = await supabase
+    .from("products_not_in_adapos")
+    .select("id, sku, name, type, grouping, on_count_list")
+    .order("grouping")
+    .order("name")
+
+  const rows: OrphanProduct[] = ((data ?? []) as {
+    id: string; sku: string; name: string; type: string | null
+    grouping: string; on_count_list: boolean
+  }[]).map((r) => ({
+    id: r.id, sku: r.sku, name: r.name, type: r.type,
+    grouping: r.grouping, onCountList: r.on_count_list,
+  }))
+
+  return (
+    <>
+      <SettingsBody only="fg" />
+      <div className="p-4 md:p-6 max-w-5xl mx-auto pt-0">
+        <NotInAdapos rows={rows} mayManage={can(profile, "settings")} />
+      </div>
+    </>
+  )
 }

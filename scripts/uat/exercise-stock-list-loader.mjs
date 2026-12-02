@@ -130,8 +130,8 @@ const mgr = await signIn("manager@storeops-uat.invalid", "Coral-Lotus-4062")
   // absence is about to be asserted is not present for anybody.
   const mHtml = await (await fetch(`${BASE}/sales/import`,
     { headers: { cookie: mgr.cookie } })).text()
-  if (!mHtml.includes("Not read: the stock quantities")
-      && !mHtml.includes("code, name and selling price only")) {
+  if (!mHtml.includes("AdaPOS is the product master")
+      && !mHtml.includes("quantities in this file are NOT loaded")) {
     console.error(
       "\n  STOPPING: the server at " + BASE + " does not have the stock-on-hand\n" +
       "  loader in it at all, so a KA not seeing it proves nothing.\n" +
@@ -262,6 +262,72 @@ console.log("\n── choosing the price alone leaves the name ours ──")
 }
 
 // ───────────────────────────────────────────────────────────────────────────
+console.log("\n── AdaPOS is the master: one press takes every difference ──")
+{
+  // The decision reversed the per-product rule. What must NOT have changed
+  // is that the preview comes first — so the button is on the preview, and
+  // the save still only writes what the preview offered.
+  const html = await (await fetch(`${BASE}/sales/import`,
+    { headers: { cookie: mgr.cookie } })).text()
+  // On the card ITSELF, before any file is chosen — the rule has to be
+  // readable before somebody uploads, not only in the preview afterwards.
+  // The first draft asserted on preview-only copy and failed, correctly.
+  ck(html.includes("AdaPOS is the product master"),
+     "the card says AdaPOS is the master before you upload")
+  ck(html.includes("quantities in this file are NOT loaded"),
+     "…and that the quantities are still never loaded")
+}
+
+console.log("\n── a file records that AdaPOS carries these products ──")
+{
+  const SEEN = `${PREFIX}-SEEN`
+  await db.query(`insert into products (sku, name, type, active, source)
+    values ($1, 'Probe seen', 'fg', true, 'manual')`, [SEEN])
+  const { rows: [b4] } = await db.query(
+    `select count(*)::int n from products_not_in_adapos where sku = $1`, [SEEN])
+  ck(b4.n === 1, "a product no AdaPOS file carries is on the review list")
+
+  // What the loader does for EVERY row in the file, changed or not.
+  const r = await mgr.sb.from("products")
+    .update({ adapos_seen_at: new Date().toISOString(), adapos_seen_in: "00002" })
+    .eq("sku", SEEN).select("sku")
+  ck(!r.error && r.data?.length === 1, "the loader can record the sighting",
+     r.error?.message ?? "recorded")
+  const { rows: [after] } = await db.query(
+    `select count(*)::int n from products_not_in_adapos where sku = $1`, [SEEN])
+  ck(after.n === 0, "…and it leaves the review list", "confirmed, not changed")
+
+  // The control: a product that SOLD is never on the list even with no
+  // stock-on-hand sighting. This is what stops a live product being
+  // switched off because it happened to be out of stock on the day.
+  await db.query(`update products set adapos_seen_at = null where sku = $1`, [SEEN])
+  const { rows: [sold] } = await db.query(`
+    select count(*)::int n from products_not_in_adapos p
+     where p.sku = $1`, [SEEN])
+  ck(sold.n === 1, "…and without it, it is back on the list",
+     "so the next assertion can fail")
+  await db.query(`delete from products where sku = $1`, [SEEN])
+}
+
+console.log("\n── consumables are never offered for switching off ──")
+{
+  const CONS = `${PREFIX}-CONSUMABLE`
+  await db.query(`insert into products (sku, name, type, active, source)
+    values ($1, 'Probe sticker roll', 'consumable', true, 'manual')`, [CONS])
+  const { rows: [g] } = await db.query(
+    `select grouping from products_not_in_adapos where sku = $1`, [CONS])
+  ck(g?.grouping === "consumable", "a consumable is grouped apart", g?.grouping)
+
+  // The action re-reads the view and refuses anything not grouped 'other',
+  // so a stale page cannot switch a consumable off.
+  const { rows: [id] } = await db.query(`select id from products where sku = $1`, [CONS])
+  const offerable = await mgr.sb.from("products_not_in_adapos")
+    .select("id").eq("grouping", "other").eq("id", id.id)
+  ck((offerable.data ?? []).length === 0,
+     "…and the switch-off list refuses to offer it", "re-read, not trusted")
+  await db.query(`delete from products where sku = $1`, [CONS])
+}
+
 console.log("\n── a product we have that the file does not is left alone ──")
 {
   const ours = new Map([

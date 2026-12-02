@@ -50,6 +50,10 @@ export interface StockListPreview {
   skipped?: { sku: string; why: string }[]
   /** A SKU the file gives two names or two prices for. */
   conflicts?: { sku: string; field: "name" | "price"; values: string[] }[]
+  /** EVERY code in the file, changed or not. 107: a product the file
+   *  confirms unchanged is still a product AdaPOS has, and that is the
+   *  question `products_not_in_adapos` answers. */
+  seen?: string[]
 }
 
 export async function previewStockList(form: FormData): Promise<StockListPreview> {
@@ -111,6 +115,7 @@ export async function previewStockList(form: FormData): Promise<StockListPreview
     same,
     skipped: parsed.skipped ?? [],
     conflicts: parsed.conflicts ?? [],
+    seen: items.map((i) => i.sku),
   }
 }
 
@@ -119,6 +124,11 @@ export interface StockListChoice {
   add: { sku: string; name: string; price: number | null }[]
   /** Per product, which of the two fields to take from the file. */
   update: { sku: string; name?: string; price?: number }[]
+  /** Every code the file carried. Recorded as "AdaPOS has this", whether or
+   *  not anything about it changed. 107. */
+  seen?: string[]
+  /** The AdaPOS branch code the report came from. */
+  seenIn?: string | null
 }
 
 export interface StockListResult {
@@ -129,6 +139,8 @@ export interface StockListResult {
   pricesChanged?: number
   /** SKUs that were in the choice and already existed — never overwritten. */
   alreadyThere?: string[]
+  /** How many products this file confirmed AdaPOS carries. */
+  confirmed?: number
 }
 
 export async function applyStockList(choice: StockListChoice): Promise<StockListResult> {
@@ -146,7 +158,12 @@ export async function applyStockList(choice: StockListChoice): Promise<StockList
   const add = choice.add ?? []
   const update = choice.update ?? []
 
-  if (add.length === 0 && update.length === 0) {
+  const seen = choice.seen ?? []
+  // A file where EVERYTHING already agrees changes nothing and is still
+  // worth saving: it is the file saying "AdaPOS has all of these", which is
+  // what takes them off the list of products AdaPOS does not carry. The old
+  // refusal would have thrown that away as "nothing ticked".
+  if (add.length === 0 && update.length === 0 && seen.length === 0) {
     return { ok: false, error: "Nothing was ticked, so nothing was saved." }
   }
 
@@ -230,5 +247,28 @@ export async function applyStockList(choice: StockListChoice): Promise<StockList
     if (patch.selling_price !== undefined) pricesChanged++
   }
 
-  return { ok: true, added, namesChanged, pricesChanged, alreadyThere }
+  // ── what this file says AdaPOS carries ──────────────────────────────────
+  //
+  // Stamped for EVERY code in the file, not only the ones that changed. The
+  // whole point of the column is to answer "has any AdaPOS file ever
+  // carried this product", and a row the file confirms unchanged answers
+  // yes just as loudly as a row it corrects.
+  //
+  // `source` is NOT in this payload. Being seen in a file is not how a row
+  // was created.
+  let confirmed = 0
+  if (seen.length) {
+    const stamp = new Date().toISOString()
+    const CHUNK = 200
+    for (let i = 0; i < seen.length; i += CHUNK) {
+      const { data, error } = await sb.from("products")
+        .update({ adapos_seen_at: stamp, adapos_seen_in: choice.seenIn ?? null })
+        .in("sku", seen.slice(i, i + CHUNK))
+        .select("sku")
+      if (error) return { ok: false, error: `Could not record the file: ${error.message}` }
+      confirmed += data?.length ?? 0
+    }
+  }
+
+  return { ok: true, added, namesChanged, pricesChanged, alreadyThere, confirmed }
 }

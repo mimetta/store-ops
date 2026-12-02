@@ -26,10 +26,22 @@
  *   AGREES    counted, not listed. A hundred rows of "these are the same"
  *             is noise that buries the twelve that are not.
  *
- * The default on DIFFERS is the whole rule: a name or a price somebody set
- * by hand is never overwritten without being shown and chosen. Defaulting
- * those to ticked would make "load the list" quietly mean "replace what we
- * decided with what the POS happens to say".
+ * ── THE RULE CHANGED, AND THIS COMMENT IS THE RECORD OF IT ───────────────
+ *
+ * This card was built to "never overwrite a name or price somebody set by
+ * hand without it being shown and chosen, per product". **AdaPOS is now the
+ * product master** (107): its code, name and selling price win, and Store
+ * Ops adds by hand only what AdaPOS does not carry.
+ *
+ * So "Use AdaPOS for all" accepts every difference in one press. What did
+ * NOT change is that the preview comes first and nothing is written until
+ * somebody presses a button — the decision removed the per-product
+ * QUESTION, not the look before you leap. The per-product ticks stay for
+ * the case where one row is wrong.
+ *
+ * Nothing here is ticked when the preview opens, including now. "Use AdaPOS
+ * for all" is a press, not a default: a screen that arrives pre-armed to
+ * rewrite forty names is one mis-click from doing it.
  */
 
 import { useRef, useState, useTransition } from "react"
@@ -101,7 +113,13 @@ export default function StockList({ n, mayLoad }: {
     })
 
     start(async () => {
-      const r = await applyStockList({ add, update })
+      const r = await applyStockList({
+        add, update,
+        // Every code in the file, so a product it merely CONFIRMS is
+        // recorded as one AdaPOS carries. 107.
+        seen: preview.seen ?? [],
+        seenIn: preview.branchCode ?? null,
+      })
       setResult(r)
       if (r.ok) { setPreview(null); if (input.current) input.current.value = "" }
     })
@@ -109,6 +127,8 @@ export default function StockList({ n, mayLoad }: {
 
   const newRows = preview?.ok ? preview.new ?? [] : []
   const diffRows = preview?.ok ? preview.differs ?? [] : []
+  const nameDiffCount = diffRows.filter((d) => d.nameDiffers).length
+  const priceDiffCount = diffRows.filter((d) => d.priceDiffers).length
   const chosen = addOn.size + diffRows.filter(
     (d) => nameOn.has(d.sku) || priceOn.has(d.sku)).length
 
@@ -123,10 +143,11 @@ export default function StockList({ n, mayLoad }: {
       title="Stock on hand"
       requirement={mayLoad ? "Optional" : null}
       blurb={
-        "Reads the product list out of the stock-on-hand report — code, name " +
-        "and selling price only. The quantities in this file are NOT loaded: " +
-        "our stock comes from our own counts and movements, and Warehouse is " +
-        "not open yet."
+        "AdaPOS is the product master: its code, name and selling price win. " +
+        "This reads them out of the stock-on-hand report, shows what would " +
+        "change, and saves nothing until you press the button. The quantities " +
+        "in this file are NOT loaded — our stock comes from our own counts " +
+        "and movements, and Warehouse is not open yet."
       }
       status={status}
       detail={
@@ -154,7 +175,8 @@ export default function StockList({ n, mayLoad }: {
               {result.added === 1 ? "" : "s"} added
               {!!result.namesChanged && `, ${result.namesChanged} name${result.namesChanged === 1 ? "" : "s"} changed`}
               {!!result.pricesChanged && `, ${result.pricesChanged} price${result.pricesChanged === 1 ? "" : "s"} changed`}
-              . Nothing else was touched, and no stock quantity was loaded.
+              . {result.confirmed ? `${result.confirmed} products confirmed as AdaPOS's. ` : ""}
+              Nothing else was touched, and no stock quantity was loaded.
               {result.alreadyThere && result.alreadyThere.length > 0 && (
                 <> {result.alreadyThere.length} were added by somebody else
                 since the preview and were left exactly as they are
@@ -268,12 +290,31 @@ export default function StockList({ n, mayLoad }: {
             {/* ── DIFFERS ─────────────────────────────────────────────── */}
             {diffRows.length > 0 && (
               <>
-                <p className="text-[11px] text-subtle uppercase tracking-wide mt-5 mb-1">
-                  Different from ours ({diffRows.length})
-                </p>
+                <div className="flex items-baseline gap-2 mt-5 mb-1 flex-wrap">
+                  <p className="text-[11px] text-subtle uppercase tracking-wide flex-1">
+                    Different from ours ({diffRows.length})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allOn = nameOn.size === nameDiffCount
+                                 && priceOn.size === priceDiffCount
+                      setNameOn(allOn ? new Set()
+                        : new Set(diffRows.filter((d) => d.nameDiffers).map((d) => d.sku)))
+                      setPriceOn(allOn ? new Set()
+                        : new Set(diffRows.filter((d) => d.priceDiffers).map((d) => d.sku)))
+                    }}
+                    className="text-[12px] text-brown underline"
+                  >
+                    {nameOn.size === nameDiffCount && priceOn.size === priceDiffCount
+                      ? "Use none" : "Use AdaPOS for all"}
+                  </button>
+                </div>
                 <p className="text-[12px] text-muted mb-2">
-                  Ours is on the left and stays unless you tick the file&rsquo;s
-                  value. Nothing here is ticked to begin with.
+                  AdaPOS is the product master, so its name and price win.
+                  &ldquo;Use AdaPOS for all&rdquo; accepts every row below in one
+                  press; untick a row to keep ours instead. Nothing is saved
+                  until you press the button at the foot.
                 </p>
                 <div className="overflow-x-auto max-h-[340px] overflow-y-auto">
                   <table className="w-full text-[13px]">
