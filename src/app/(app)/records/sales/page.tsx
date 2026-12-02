@@ -149,7 +149,7 @@ export default async function DailySalesPage({ searchParams }: {
     for (let from = 0; from < BILL_CEILING; from += PAGE) {
       const { data: slice, error } = await supabase
         .from("sales_bills")
-        .select("id, bill_number, bill_date, gross_amount, discount_amount, discount_pct, net_amount, is_vip, payment_method")
+        .select("id, bill_number, bill_date, gross_amount, discount_amount, discount_pct, net_amount, is_vip, payment_method, vip_override, vip_override_reason")
         .eq("branch_id", scope.branchId)
         .gte("bill_date", scope.from)
         .lte("bill_date", scope.to)
@@ -185,6 +185,7 @@ export default async function DailySalesPage({ searchParams }: {
     id: string; bill_number: string; bill_date: string
     gross_amount: number; discount_amount: number | null; discount_pct: number | null
     net_amount: number; is_vip: boolean; payment_method: string | null
+    vip_override: boolean | null; vip_override_reason: string | null
   }[]).map((b) => ({
     id: b.id,
     date: b.bill_date,
@@ -195,6 +196,8 @@ export default async function DailySalesPage({ searchParams }: {
     discountPct: Number(b.discount_pct ?? 0),
     net: Number(b.net_amount),
     isVip: b.is_vip,
+    override: b.vip_override,
+    overrideReason: b.vip_override_reason,
   }))
 
   // The headline figures are about the WHOLE range and never the filter:
@@ -242,6 +245,7 @@ export default async function DailySalesPage({ searchParams }: {
         bills={billRows}
         vip={vip}
         capped={billRows.length >= BILL_CEILING}
+        mayOverride={can(profile, "settings")}
       />
     </div>
   )

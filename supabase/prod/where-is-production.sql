@@ -214,6 +214,14 @@ with artefact(seq, migration, kind, what, present) as (values
   -- Detected from the CHECK's own text, which is the only catalogue trace
   -- a widened constraint leaves. A row holding source='adapos' would be a
   -- fact about today's data, not about whether the migration ran.
+  ('109', '109', 'schema', 'VIP is 15%% and can be set by hand',
+    (select generation_expression like '%%vip_override%%'
+       from information_schema.columns
+      where table_schema='public' and table_name='sales_bills'
+        and column_name='is_vip')
+    and exists (select 1 from information_schema.columns
+                 where table_schema='public' and table_name='sales_bills'
+                   and column_name='vip_override')),
   ('108', '108', 'schema', 'the bill report is the one file',
     to_regclass('public.products_to_review') is not null
     and to_regclass('public.bill_name_differences') is not null

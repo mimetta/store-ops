@@ -3252,6 +3252,10 @@ export type Database = {
           net_amount: number
           payment_method: string | null
           updated_at: string
+          vip_override: boolean | null
+          vip_override_at: string | null
+          vip_override_by: string | null
+          vip_override_reason: string | null
         }
         Insert: {
           bill_date: string
@@ -3267,6 +3271,10 @@ export type Database = {
           net_amount?: number
           payment_method?: string | null
           updated_at?: string
+          vip_override?: boolean | null
+          vip_override_at?: string | null
+          vip_override_by?: string | null
+          vip_override_reason?: string | null
         }
         Update: {
           bill_date?: string
@@ -3282,6 +3290,10 @@ export type Database = {
           net_amount?: number
           payment_method?: string | null
           updated_at?: string
+          vip_override?: boolean | null
+          vip_override_at?: string | null
+          vip_override_by?: string | null
+          vip_override_reason?: string | null
         }
         Relationships: [
           {
@@ -3303,6 +3315,27 @@ export type Database = {
             columns: ["import_id"]
             isOneToOne: false
             referencedRelation: "sales_imports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_bills_vip_override_by_fkey"
+            columns: ["vip_override_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_bills_vip_override_by_fkey"
+            columns: ["vip_override_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_bills_vip_override_by_fkey"
+            columns: ["vip_override_by"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
             referencedColumns: ["id"]
           },
         ]

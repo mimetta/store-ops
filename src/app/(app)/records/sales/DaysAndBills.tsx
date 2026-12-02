@@ -31,8 +31,10 @@
  * calculations of one fact drift, and this one ends in somebody's pay.
  */
 
-import { useState } from "react"
+import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { money } from "@/components/records/shared"
+import { setVipOverride } from "./vip-actions"
 
 export interface DayRow {
   date: string
@@ -54,13 +56,19 @@ export interface BillRow {
   discount: number
   discountPct: number
   net: number
+  /** THE FINAL MARKING — the rule, unless a person said otherwise. */
   isVip: boolean
+  /** null when nobody has overridden the rule for this bill. */
+  override: boolean | null
+  overrideReason: string | null
 }
 
-export default function DaysAndBills({ days, bills, vip, capped }: {
+export default function DaysAndBills({ days, bills, vip, capped, mayOverride }: {
   days: DayRow[]
   bills: BillRow[]
   vip: "all" | "only" | "without"
+  /** admin or manager — marking a bill by hand moves a commission pool. */
+  mayOverride: boolean
   /** True when the bill read hit OUR ceiling — not PostgREST's silent
    *  1,000-row cap, which is paged through. See the note at the foot. */
   capped: boolean
@@ -122,6 +130,7 @@ export default function DaysAndBills({ days, bills, vip, capped }: {
               const inside = isOpen ? billsFor(d.date) : []
               return (
                 <Day key={d.date} d={d} vip={vip} isOpen={isOpen} inside={inside}
+                     mayOverride={mayOverride}
                      onToggle={() => {
                        const n = new Set(open)
                        if (isOpen) n.delete(d.date)
@@ -166,12 +175,13 @@ export default function DaysAndBills({ days, bills, vip, capped }: {
   )
 }
 
-function Day({ d, vip, isOpen, inside, onToggle }: {
+function Day({ d, vip, isOpen, inside, onToggle, mayOverride }: {
   d: DayRow & { shownBills: number; shownNet: number }
   vip: "all" | "only" | "without"
   isOpen: boolean
   inside: BillRow[]
   onToggle: () => void
+  mayOverride: boolean
 }) {
   return (
     <>
@@ -221,12 +231,32 @@ function Day({ d, vip, isOpen, inside, onToggle }: {
                     <tr key={b.id} className="border-t border-sand/60">
                       <td className="py-1.5">
                         <span className="font-mono text-[11px]">{b.number}</span>
+                        {/* The badge says WHY it is marked, not just that it
+                            is. A bill at 17% and a bill somebody marked at
+                            0% are both VIP and are different facts, and the
+                            second is the one that gets queried later. */}
                         {b.isVip && (
-                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full border
-                                           bg-amber-50 text-amber-70 border-amber-60 whitespace-nowrap">
-                            VIP {b.discountPct.toFixed(2)}%
+                          <span className={`ml-2 text-[10px] px-1.5 py-0.5 rounded-full border
+                                            whitespace-nowrap ${b.override === true
+                              ? "bg-brown/10 text-brown border-brown/30"
+                              : "bg-amber-50 text-amber-70 border-amber-60"}`}>
+                            {b.override === true
+                              ? "VIP by hand"
+                              : `VIP ${b.discountPct.toFixed(2)}%`}
                           </span>
                         )}
+                        {!b.isVip && b.override === false && (
+                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full border
+                                           bg-panel text-subtle border-sand whitespace-nowrap">
+                            not VIP, by hand
+                          </span>
+                        )}
+                        {b.override !== null && b.overrideReason && (
+                          <span className="block text-[10px] text-subtle mt-0.5">
+                            {b.overrideReason}
+                          </span>
+                        )}
+                        {mayOverride && <VipControl bill={b} />}
                       </td>
                       <td className="py-1.5 text-muted">{b.paidBy ?? "—"}</td>
                       <td className="py-1.5 text-right num-c">{money(b.gross)}</td>
@@ -250,5 +280,67 @@ function Day({ d, vip, isOpen, inside, onToggle }: {
         </tr>
       )}
     </>
+  )
+}
+
+/**
+ * Changing one bill's marking.
+ *
+ * Deliberately small and deliberately NOT a modal: this sits on a row
+ * inside an opened day, and a dialog would lose the context that makes the
+ * decision obvious — the other bills of the same day, right there.
+ *
+ * A reason is required to SET a marking and not to clear one: clearing
+ * returns the bill to the rule, which is the state that needs no excuse.
+ */
+function VipControl({ bill }: { bill: BillRow }) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState("")
+  const [busy, start] = useTransition()
+  const [err, setErr] = useState<string | null>(null)
+
+  function send(decision: boolean | null) {
+    setErr(null)
+    start(async () => {
+      const r = await setVipOverride(bill.id, decision, reason)
+      if (!r.ok) { setErr(r.error ?? "That did not save."); return }
+      setOpen(false); setReason("")
+      router.refresh()
+    })
+  }
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)}
+              className="ml-2 text-[10px] text-brown underline">
+        {bill.override === null ? "mark by hand" : "change"}
+      </button>
+    )
+  }
+
+  return (
+    <span className="block mt-1">
+      <input
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Why? e.g. staff purchase"
+        aria-label={`Reason for marking ${bill.number}`}
+        className="input text-[11px] w-full max-w-[220px] mb-1"
+      />
+      <span className="flex gap-2 flex-wrap items-center">
+        <button type="button" disabled={busy} onClick={() => send(true)}
+                className="text-[10px] text-brown underline">VIP</button>
+        <button type="button" disabled={busy} onClick={() => send(false)}
+                className="text-[10px] text-brown underline">not VIP</button>
+        {bill.override !== null && (
+          <button type="button" disabled={busy} onClick={() => send(null)}
+                  className="text-[10px] text-muted underline">use the rule</button>
+        )}
+        <button type="button" disabled={busy} onClick={() => { setOpen(false); setErr(null) }}
+                className="text-[10px] text-subtle underline">cancel</button>
+      </span>
+      {err && <span className="block text-[10px] text-red-70 mt-0.5">{err}</span>}
+    </span>
   )
 }
