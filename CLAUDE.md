@@ -2166,6 +2166,46 @@ and the only one with its own handling rule:
 - Overtime stores the **multiplier that was applied**, not a rule to re-derive
   it. A rule change must not silently rewrite last month's approved overtime.
 
+## Migration first, deploy second — and the hook enforces it
+
+109 added `sales_bills.vip_override`. The build went out before the
+migration was applied, and **Daily sales errored on every load** until it
+was. Nothing in the suite objected: every check that knows about the column
+reads UAT, where it existed.
+
+So the order is a rule, not a habit:
+
+1. Write the migration. Add its line to `supabase/prod/production-state.txt`
+   as `pending` **in the same commit**.
+2. Hand the owner the one command. Wait for confirmation.
+3. Move the line to `applied <date>`.
+4. Then push.
+
+`npm run check:deploy-order` reads that file, works out which identifiers
+each PENDING migration introduces, and fails if anything under `src/` reads
+one. It is in `npm test`, so the pre-push hook refuses rather than letting a
+broken build out. A migration at or above 100 with NO line also fails, so a
+new one cannot skip the question — the same bargain `check:state` makes.
+
+Two false positives found while building it, both worth knowing:
+
+- **A drop-and-re-add is not a new column.** 109 drops `is_vip` to change
+  its generated expression. Reported as "production does not have it", it
+  would have blocked a push for no reason.
+- **It read its own ROLLBACK comments as code.** Every migration ends in a
+  commented-out rollback naming the columns it added — `drop column if
+  exists vip_override` — which the checker took as evidence the column
+  already existed, and waved through the exact deploy it was written to
+  stop. This is the SECOND checker here to read comments as code (see the
+  1,000-row sweep). Strip first, always.
+
+What it cannot do, so it is not over-trusted: it believes the file. If a
+line says `applied` and it was not, the check is silent —
+`PROD_DB_URL=… npm run what-has-run` is the authority on what RAN, this is
+the authority on what the repository BELIEVES, and a person reconciles
+them. It also only sees identifiers NEW in a pending migration, and skips
+names too generic to match on (listing them rather than hiding them).
+
 ## PostgREST stops at 1,000 rows, and `.limit()` does not raise it
 
 `db-max-rows` is a SERVER setting. A request cannot ask for more, so

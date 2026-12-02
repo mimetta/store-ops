@@ -5,7 +5,7 @@
 -- PRODUCTION ONLY. Run with:
 --   node scripts/prod/apply-migration.mjs supabase/prod/107a-mark-eleven-new-products.sql
 --
--- REQUIRES: 088   (products.npd_start_date, npd_set_by, npd_set_at)
+-- REQUIRES: 110   (products.npd_end_date — a mark needs BOTH dates now)
 --
 -- ── WHY THE MATCHING IS IN HERE AND NOT IN A BRIEF ────────────────────────
 --
@@ -47,9 +47,14 @@
 --
 -- ── END DATES ─────────────────────────────────────────────────────────────
 --
--- Not set, because there is no column for one yet: 088 gives a start date
--- and the three-month default follows from it. Step 3(d) brings an explicit
--- end date, and these eleven keep the current default until it does.
+-- This file originally set a START only, because 088 derived the end as
+-- start + 3 months. **110 stores the end**, and its CHECK
+-- `products_npd_has_both_dates` allows both dates or neither — so the
+-- original file would now be refused outright by the database.
+--
+-- It sets both: start today, end three months on, which is the same window
+-- the old derivation produced. `npd_window_end()` is called rather than
+-- the interval being retyped, so the two cannot drift.
 
 begin;
 
@@ -61,6 +66,15 @@ begin
                   where table_schema='public' and table_name='products'
                     and column_name='npd_start_date') then
     raise exception '088 has not been applied here: products.npd_start_date is missing.';
+  end if;
+  -- 110. Without it the UPDATE below would set a start with no end, which
+  -- products_npd_has_both_dates refuses — failing the whole file rather
+  -- than marking anything. Better to say why, up front.
+  if not exists (select 1 from information_schema.columns
+                  where table_schema='public' and table_name='products'
+                    and column_name='npd_end_date') then
+    raise exception '110 has not been applied here: products.npd_end_date is '
+      'missing, and a new-product mark now needs both dates.';
   end if;
 
   -- The CHECK added by 088 (products_npd_is_attributed) requires BOTH
@@ -124,11 +138,17 @@ select b.n, b.id, b.sku, b.name, b.npd_start_date, b.how,
 -- already new. `hits = 1` is what keeps an ambiguous name untouched.
 update products p
    set npd_start_date = public.business_today(),
+       -- Three months on, from the function rather than a retyped
+       -- interval, so this and 088's default cannot drift apart.
+       npd_end_date   = public.npd_window_end(public.business_today()),
        npd_set_by     = (select id from profiles where lower(email) = 'admin@mimetta.co'),
        npd_set_at     = now()
   from _npd_match m
  where p.id = m.id
    and m.hits = 1
+   -- UNCHANGED, and it is the line that makes this re-runnable: only a
+   -- product with NO start date is touched, so a date already set — by an
+   -- earlier run or by somebody on the Product page — is never moved.
    and p.npd_start_date is null;
 
 commit;
@@ -158,10 +178,13 @@ begin
       -- Read the row back rather than trusting the UPDATE's reach: an
       -- UPDATE filtered to zero rows reports success for changing nothing.
       if exists (select 1 from products p
-                  where p.id = r.id::uuid and p.npd_start_date is not null) then
+                  where p.id = r.id::uuid and p.npd_start_date is not null
+                    and p.npd_end_date is not null) then
         v_marked := v_marked + 1;
-        raise notice 't | %  →  % (%)  [%]',
-          rpad(left(r.n, 46), 46), r.sku, r.name, r.how;
+        raise notice 't | %  →  % (% to %)  [%]',
+          rpad(left(r.n, 40), 40), r.sku,
+          (select npd_start_date from products where id = r.id::uuid),
+          (select npd_end_date from products where id = r.id::uuid), r.how;
       else
         raise notice 'f | % → matched % but was NOT marked', left(r.n, 44), r.sku;
       end if;
@@ -196,10 +219,10 @@ begin
   raise notice 'INFO    | ─────────────────────────────────────────────────';
   raise notice 'INFO    | % of 11 marked as new, % still to sort out',
     v_marked, v_todo;
-  raise notice 'INFO    | Start date is today; no end date is set, because';
-  raise notice 'INFO    |  there is no column for one until step 3(d). Add';
-  raise notice 'INFO    |  any missing product, then run this file again —';
-  raise notice 'INFO    |  it will not move the date on anything already set.';
+  raise notice 'INFO    | Start is today, end three months on. Add any';
+  raise notice 'INFO    |  missing product, then run this file again — it';
+  raise notice 'INFO    |  never moves a date already set, so re-running is';
+  raise notice 'INFO    |  safe and picks up only what was added since.';
 
   -- A product marked as new must satisfy 088's attribution CHECK. Asserted
   -- rather than assumed: the constraint would have refused the UPDATE, but
@@ -208,6 +231,13 @@ begin
     not exists (select 1 from products
                  where npd_start_date is not null
                    and (npd_set_by is null or npd_set_at is null));
+  -- 110's rule, asserted rather than trusted to the CHECK: the CHECK would
+  -- have refused the UPDATE, but saying so here is what makes the run
+  -- self-evidencing.
+  raise notice '% | …and carries BOTH dates, with the end after the start',
+    not exists (select 1 from products
+                 where npd_start_date is not null
+                   and (npd_end_date is null or npd_end_date <= npd_start_date));
 end $$;
 
 -- The report is done with them.
@@ -216,6 +246,7 @@ drop table if exists _npd_wanted;
 
 -- ── ROLLBACK ──────────────────────────────────────────────────────────────
 --   Only the rows this script set today, by the admin account:
---   update products set npd_start_date = null, npd_set_by = null, npd_set_at = null
+--   update products set npd_start_date = null, npd_end_date = null,
+--          npd_set_by = null, npd_set_at = null
 --    where npd_start_date = public.business_today()
 --      and npd_set_by = (select id from profiles where lower(email)='admin@mimetta.co');

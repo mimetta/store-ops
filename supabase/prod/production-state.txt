@@ -1,0 +1,53 @@
+# Which migrations production has, and which it does not.
+#
+# ── WHY THIS FILE EXISTS ─────────────────────────────────────────────────
+#
+# A deploy whose code reads a column production does not have yet is a
+# broken page, and it has happened: 109 added `vip_override`, the build
+# went out, and Daily sales errored until the migration was applied. The
+# order has to be migration first, deploy second — and "has to be" is not
+# a thing a person should have to remember.
+#
+# `npm run check:deploy-order` reads this file, works out which columns and
+# tables the UNAPPLIED migrations introduce, and fails if anything under
+# `src/` reads one. It runs in `npm test`, so the pre-push hook refuses the
+# push rather than letting a broken build out.
+#
+# ── WHY NOT ASK PRODUCTION ───────────────────────────────────────────────
+#
+# Because the check has to run where the push happens, and that machine
+# may not have `PROD_DB_URL` — mine does not. `migrations_applied` on
+# production is the authority on what RAN; this file is the authority on
+# what this repository BELIEVES, and the two are reconciled by
+# `PROD_DB_URL=… npm run what-has-run`, which is the thing to trust when
+# they disagree.
+#
+# ── KEEPING IT TRUE ──────────────────────────────────────────────────────
+#
+# One line per migration from 100 on. Anything at or above that floor with
+# no line here FAILS the check, so a new migration cannot be forgotten —
+# it has to be declared `pending` the moment it is written, and moved to
+# `applied` when it has been.
+#
+# Below 100 is not inventoried. Those migrations are long applied and
+# their columns are read all over `src/`; listing them would be archaeology
+# with no safety bought. Said plainly so nobody reads this file as a
+# complete history — it is not, and `what-has-run` is.
+#
+#   <number>  applied <date>   — confirmed applied to production
+#   <number>  pending          — written, NOT yet applied
+#
+# Dates are the day the owner confirmed it, which is the only record this
+# repository has.
+
+100  applied 2026-11-30
+101  applied 2026-11-30
+102  applied 2026-12-01
+103  applied 2026-12-01
+104  applied 2026-12-01
+105  applied 2026-12-01
+106  applied 2026-12-01
+107  applied 2026-12-02
+108  applied 2026-12-02
+109  applied 2026-12-02
+110  applied 2026-12-02
