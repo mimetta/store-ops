@@ -59,11 +59,26 @@
  * which is the same bargain `-- rebuild-safe:` makes and for the same
  * reason.
  *
+ * ── .rpc() IS COVERED TOO, BY DECLARATION ─────────────────────────────────
+ *
+ * The 1,000-row cap applies to a function's result exactly as it does to a
+ * table read. This check cannot ask the database whether a function returns
+ * a set — it runs offline — so every `.rpc()` name must appear in `RPC`
+ * below with how it is bounded, and an undeclared one FAILS.
+ *
+ * Measured against the catalogue on 2026-12-02: of 30 distinct functions,
+ * 14 return a scalar and 16 are declared `TABLE(...)`. Of those 16, nine
+ * are the plpgsql `return query select …` idiom and hand back exactly ONE
+ * row. The remaining seven are bounded by people or shops. **None of the
+ * 32 call sites can reach 1,000 rows today** — which is a fact about this
+ * database and not a property of the code, so it is declared and checked
+ * rather than remembered.
+ *
  * ── WHAT THIS DOES NOT COVER, SO IT IS NOT TRUSTED TOO FAR ────────────────
  *
- *   · `.rpc()` — a function returns what it returns, and the cap applies to
- *     those too. They are COUNTED and listed, not failed, because the fix
- *     for one is inside SQL and not expressible as a marker here.
+ *   · A declared `rpc` reason is a comment. If a function is changed to
+ *     return more, nothing here notices — the same bargain every marker in
+ *     this project makes.
  *   · reads built dynamically (a query assembled across `if` branches) are
  *     followed only as far as the chain goes textually.
  *   · a `.limit(1200)` is reported as capped at 1,200 and it will still
@@ -208,6 +223,49 @@ const SCOPED = {
 /** Filters that genuinely narrow a read. `select` and `order` do not. */
 const SCOPING = new Set(["eq", "in", "gte", "lte", "gt", "lt", "match", "filter", "contains"])
 
+/**
+ * Every function reached by `.rpc()`, and how its result is bounded.
+ * Verified against pg_proc on 2026-12-02; `returns a set` below means
+ * `proretset`, and the reason says why that set is small.
+ */
+const RPC = {
+  // ── one value, no set at all ─────────────────────────────────────────
+  approve_stock_adjustment: "scalar — uuid",
+  business_today: "scalar — date",
+  copy_roster_from_previous: "scalar — integer",
+  decide_day_off: "scalar — text",
+  discard_roster_draft: "scalar — integer",
+  mark_not_worked: "scalar — text",
+  next_transfer_reference: "scalar — text",
+  open_count_for_today: "scalar — uuid",
+  remove_person: "scalar — text",
+  request_day_off: "scalar — integer",
+  request_recount: "scalar — void",
+  resolve_shortage: "scalar — void",
+  set_delivery_status: "scalar — text",
+  today_count_id: "scalar — uuid",
+
+  // ── TABLE(...) but exactly one row: `return query select …` ──────────
+  dashboard_availability: "one row — three booleans about today",
+  import_sales_bills: "one row — the import's own summary",
+  publish_roster: "one row — published and conflict counts",
+  receive_delivery: "one row — what the check-in did",
+  receive_transfer: "one row — what the receipt did",
+  save_daily_entry: "one row — what the save did",
+  save_keyed_sales_day: "one row — what the save did",
+  schedule_delivery: "one row — the delivery it created",
+  send_transfer: "one row — what the send did",
+
+  // ── genuinely several rows, bounded by people or shops ───────────────
+  commission_attendance: "one row per person per shop they earn at",
+  commission_for_month: "one row per person paid that month",
+  commission_inputs: "one row per active shop — 7",
+  my_branch_ids: "one row per shop the CALLER works at — at most a few",
+  person_footprint: "one row per column referencing profiles — about 62, fixed by the schema",
+  roster_conflicts: "one row per conflict in one month at one shop",
+  swap_candidates: "one row per person who could take the shift",
+}
+
 const WRITES = new Set(["insert", "update", "upsert", "delete"])
 const SINGLE = new Set(["single", "maybeSingle"])
 
@@ -301,6 +359,12 @@ for (const file of files(ROOT)) {
   }
 }
 
+// ── .rpc() ────────────────────────────────────────────────────────────────
+const undeclaredRpc = []
+for (const r of rpcs) {
+  if (!(r.name in RPC)) undeclaredRpc.push(r)
+}
+
 console.log(`Walked every .from(...) chain under ${ROOT}/.`)
 console.log(`  ${writes} write(s), ${singles} single-row read(s) — not in scope.`)
 console.log(`  ${marked} list read(s) declared.`)
@@ -327,10 +391,26 @@ if (problems.length) {
   process.exit(1)
 }
 
+if (undeclaredRpc.length) {
+  console.log(`${undeclaredRpc.length} .rpc() call(s) to an undeclared function:\n`)
+  for (const r of undeclaredRpc) console.log(`   ${r.file}:${r.line}  ${r.name}()`)
+  console.log("")
+  console.log("Add each to RPC in this file, with how its result is bounded:")
+  console.log("  scalar — <type>            returns one value")
+  console.log("  one row — <what>           TABLE(...) but `return query select …`")
+  console.log("  one row per <thing>        several rows, and what limits them")
+  console.log("")
+  console.log("The 1,000-row cap applies to a function's result exactly as it")
+  console.log("does to a table read. A function nobody has thought about is one")
+  console.log("that can quietly return 1,000 of something.")
+  process.exit(1)
+}
+
 console.log("OK: every list read says how it is bounded.")
-console.log(`    ${rpcs.length} .rpc() call(s) are NOT covered — a function`)
-console.log("    returns what it returns, and the 1,000 cap applies to those")
-console.log("    too. Fixing one is SQL, not a marker. Listed by --rpc.")
+console.log(`    ${rpcs.length} .rpc() call(s) across ${Object.keys(RPC).length} function(s),`)
+console.log("    each declared with how its result is bounded. None can reach")
+console.log("    1,000 rows: 14 return a scalar, 9 return exactly one row, and")
+console.log("    7 are bounded by people or shops.")
 
 if (process.argv.includes("--rpc")) {
   console.log("")

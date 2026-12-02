@@ -2325,10 +2325,29 @@ comments is a rule nobody can review.
 **A table in neither list fails**, so a new table fails the build until
 somebody decides which it is. Proved to fire by adding an unpaged read.
 
-Two things it does NOT cover, so it is not trusted too far: `.rpc()` calls
-(32 of them — the cap applies there too and the fix is inside SQL), and the
-residual risk that a multi-YEAR range on a SCOPED table could still pass
-1,000. Every screen reading those defaults to a month.
+**`.rpc()` is covered too, by declaration.** The cap applies to a
+function's result exactly as to a table read, and the check runs offline so
+it cannot ask the database. Every `.rpc()` name is declared in `RPC` with
+how its result is bounded; an undeclared one fails.
+
+Measured against `pg_proc` on 2026-12-02 — 30 distinct functions behind 32
+call sites:
+
+| | |
+|---|---|
+| **14** | return a scalar — `uuid`, `text`, `integer`, `void` |
+| **9** | declared `TABLE(...)` but hand back exactly ONE row, the plpgsql `return query select …` idiom |
+| **7** | genuinely several rows, bounded by people or shops — `commission_inputs` is one per shop (7), `person_footprint` one per referencing column (62, fixed by the schema) |
+
+**None of the 32 can reach 1,000 rows today.** That is a fact about this
+database rather than a property of the code, so it is declared and checked
+rather than remembered. A script re-reads the declarations against
+`pg_proc` and confirms all 30 agree on scalar-versus-set.
+
+The residual risk that remains named: a multi-YEAR range on a SCOPED table
+could still pass 1,000. Every screen reading those defaults to a month. And
+a declared `rpc` reason is a comment — if a function is changed to return
+more, nothing here notices, which is the bargain every marker makes.
 
 A first draft of the checker reported a line inside its own helper's doc
 comment. **A scanner that reads comments as code will eventually report the
