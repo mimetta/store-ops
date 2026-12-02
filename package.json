@@ -58,6 +58,7 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "test:adapos-reports": "tsx tests/adapos-reports.test.ts",
     "check:api-v1-keys": "node scripts/uat/check-api-v1-keys.mjs",
+    "probe:popup-commission": "tsx scripts/uat/probe-popup-commission.mjs",
     "exercise:npd": "tsx scripts/uat/exercise-npd-dates.mjs",
     "exercise:daily-sales": "tsx scripts/uat/exercise-daily-sales-merged.mjs",
     "exercise:key-in-day": "tsx scripts/uat/exercise-key-in-the-day.mjs",
