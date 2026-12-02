@@ -167,7 +167,8 @@ export interface StockListItem {
   sku: string
   /** AdaPOS's name, trimmed. Never blank — a row without one is skipped. */
   name: string
-  /** `ราคาขาย`. Null when the cell is empty or not a number. */
+  /** `ราคาขาย`. Null when the cell is empty, not a number, or ZERO —
+   *  AdaPOS writes 0.00 where it has no price, and that is not free. */
   price: number | null
 }
 
@@ -232,7 +233,13 @@ export function parseStockOnHand(rows: unknown[][]): StockListReport {
 
     const name = typeof r[at.name] === "string" ? (r[at.name] as string).trim() : ""
     const rawPrice = r[at.price]
+    // ZERO IS NOT A PRICE. AdaPOS writes 0.00 in `ราคาขาย` where it has no
+    // value, exactly as it does in the CSV, and the decision of 2026-12-02
+    // applies to both: read it as not set. A stored 0 would drop the
+    // product off `products_without_selling_price` while it still has no
+    // price — answered-looking and wrong.
     const price = typeof rawPrice === "number" && Number.isFinite(rawPrice)
+                  && rawPrice !== 0
       ? baht(rawPrice) : null
 
     if (!name) {

@@ -2166,6 +2166,61 @@ and the only one with its own handling rule:
 - Overtime stores the **multiplier that was applied**, not a rule to re-derive
   it. A rule change must not silently rewrite last month's approved overtime.
 
+## Zero is not a price
+
+**DECIDED 2026-12-02, by the owner.** `0.00` read from a file is NOT SET
+for `selling_price` and `cost_price`. `minimum` keeps zero as a real
+answer — "reorder when it reaches zero" is a decision somebody made.
+
+AdaPOS writes `0.00` where it has no value. It does not mean free.
+
+The reason is not tidiness: `products_without_selling_price` and
+`selling_prices_outstanding` both filter `selling_price IS NULL`, so a
+product imported at 0.00 **drops off the list of products needing a price
+while still not having one.** Same defect as `unit DEFAULT 'piece'` (015)
+and `reorder_threshold DEFAULT 20` (060) — an invented answer is worse
+than a missing one, because it looks answered.
+
+`priceFromCell()` in `src/lib/product-import.ts` is the one place it is
+decided, used by the product CSV import; the stock-on-hand parser applies
+the same rule to `ราคาขาย`. The cost, stated: a genuinely free item cannot
+be recorded at ฿0 through an import — it comes out as "needs a price",
+which is visible rather than silent.
+
+**Hand entry is unchanged**: a price typed into Setting › Product is a
+person's answer, and nobody has asked for it to be second-guessed.
+
+## A CSV is not `split(",")`
+
+Setting › Product split every line on commas. AdaPOS's own names contain
+them — `Studio set 2 (pine forest,serene tea)` — so those rows gained a
+field, every column after the name shifted by one, "Product Set" landed in
+the `unit` column, and the whole file was refused.
+
+**The test had its own copy of the parser**, which is why it never caught
+it: the copy split on commas exactly as the screen did, so a file that
+broke on the screen broke identically in the test and every assertion
+still passed. A test that restates the code it tests agrees with whichever
+of the two is wrong. It imports the real function now.
+
+`src/lib/csv.ts` does RFC 4180: quoted fields, commas inside quotes,
+doubled quotes, **newlines inside quotes** — which is why it cannot be done
+line by line, and `text.split("\n")` is wrong before you reach the commas
+— plus the BOM a spreadsheet writes and CRLF. Not `xlsx`: it is already a
+dependency, but routing the product list through the workbook reader
+couples it to the AdaPOS spreadsheet path, and its cell-type guessing turns
+a SKU like `1-2` into a date.
+
+`csvCell`/`csvLine` are the writing half, and it was the same bug facing
+the other way: the Leave HR export did `join(",")` with no quoting, so a
+nickname containing a comma shifted every column for whoever opened the
+file. A round-trip test asserts the two halves agree.
+
+Swept: two readers had it (Setting › Product, Setting › Stock level — the
+second split and THEN stripped surrounding quotes, which handles a quoted
+field with no comma in it and nothing else). The sales import goes through
+`xlsx` and was always safe.
+
 ## Migration first, deploy second — and the hook enforces it
 
 109 added `sales_bills.vip_override`. The build went out before the

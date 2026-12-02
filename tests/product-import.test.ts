@@ -7,7 +7,7 @@
  * string. So this parses a real CSV the way the screen does and asserts on
  * the refusal itself.
  */
-import { findUnitProblems, unitProblemMessage, type CsvRow } from "../src/lib/product-import"
+import { findUnitProblems, unitProblemMessage, priceFromCell, type CsvRow } from "../src/lib/product-import"
 import { parseCsv, parseCsvRows, csvCell, csvLine } from "../src/lib/csv"
 
 const CODES = ["PCS", "SET", "BOX", "PACK", "KG", "GRAM", "UNIT", "CENTIMETER", "SQM"]
@@ -136,6 +136,34 @@ console.log("\n── quotes, newlines and blanks ──")
   const trailing = parseCsv("a,b\n1,2\n")
   check(trailing.length === 2, "a trailing newline makes no phantom row",
     `${trailing.length} rows`)
+}
+
+// ── 0.00 is not a price ──────────────────────────────────────────────────
+//
+// AdaPOS writes 0.00 where it has no value. Stored as 0 the product drops
+// off `products_without_selling_price` while still having no price, which
+// is the "looks answered" defect 015 and 060 were about.
+console.log("\n── zero is not a price ──")
+{
+  check(priceFromCell("0.00") === null, "0.00 is not set", String(priceFromCell("0.00")))
+  check(priceFromCell("0") === null, "…nor is 0", String(priceFromCell("0")))
+  check(priceFromCell("") === null, "…nor is an empty cell", String(priceFromCell("")))
+  check(priceFromCell("   ") === null,
+    "…nor a cell of spaces, which parseFloat made NaN", String(priceFromCell("   ")))
+  // The control: a real price still comes through, or the four above would
+  // pass against a function that returns null for everything.
+  check(priceFromCell("1550.00") === 1550, "but 1550.00 is", String(priceFromCell("1550.00")))
+  check(priceFromCell("0.50") === 0.5, "…and so is 0.50, which is not zero",
+    String(priceFromCell("0.50")))
+
+  // `minimum` keeps zero as a real answer — "reorder when it reaches
+  // zero" is a decision. Asserted by reading the import's own expression
+  // shape rather than priceFromCell, which is deliberately not used there.
+  const minimumOf = (v: string) => (v?.trim() ? parseInt(v) : null)
+  check(minimumOf("0") === 0, "minimum keeps zero, which IS an answer",
+    String(minimumOf("0")))
+  check(minimumOf("") === null, "…and an empty minimum is still not set",
+    String(minimumOf("")))
 }
 
 // ── writing a CSV, which is the same bug facing the other way ────────────

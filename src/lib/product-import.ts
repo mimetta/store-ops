@@ -58,3 +58,33 @@ export function unitProblemMessage(problems: UnitProblem[], validCodes: string[]
        + `the list. ${shown}${more}. Allowed: ${validCodes.join(", ")}. `
        + `Leave the column blank if the unit is not known yet.`
 }
+
+/**
+ * A price read from a file, where zero means "no value".
+ *
+ * DECIDED 2026-12-02, by the owner: **0.00 is read as not set, for
+ * `selling_price` and `cost_price`.** `minimum` keeps zero as a real
+ * answer — "reorder when it reaches zero" is a decision somebody made.
+ *
+ * The reason is not tidiness. `products_without_selling_price` and
+ * `selling_prices_outstanding` both filter `selling_price IS NULL`, so a
+ * product imported at 0.00 DROPS OFF the list of products needing a price
+ * while still not having one. That is the "looks answered" defect 015
+ * dropped `unit DEFAULT 'piece'` for, and 060 dropped
+ * `reorder_threshold DEFAULT 20` for.
+ *
+ * AdaPOS writes 0.00 where it has no price. It does not mean free.
+ *
+ * The cost, stated: a genuinely free item cannot be recorded at ฿0 through
+ * an import — it comes out as "needs a price". That is visible rather than
+ * silent, which is the right way round, and nothing in the catalogue is
+ * one today.
+ */
+export function priceFromCell(raw: string | number | null | undefined): number | null {
+  if (raw === null || raw === undefined) return null
+  const s = typeof raw === "number" ? String(raw) : raw.trim()
+  if (s === "") return null
+  const n = Number(s)
+  if (!Number.isFinite(n)) return null
+  return n === 0 ? null : n
+}

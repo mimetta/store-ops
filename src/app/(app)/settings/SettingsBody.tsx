@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { readAll } from "@/lib/supabase/read-all"
 import { parseCsvRows } from "@/lib/csv"
-import { findUnitProblems, unitProblemMessage } from "@/lib/product-import"
+import { findUnitProblems, unitProblemMessage, priceFromCell } from "@/lib/product-import"
 import { SHOP_STORE_TYPES, ALL_STORE_TYPES, STORE_TYPE_LABELS, type StoreType } from "@/lib/branches"
 import { useProfile } from "@/lib/hooks"
 import { can } from "@/lib/permissions"
@@ -454,20 +454,16 @@ function ProductsTab({ type, title, toast, profileId }: { type: "fg" | "consumab
       reorder_threshold: (r.minimum || r.threshold || r.reorder_threshold)?.trim()
         ? parseInt(r.minimum || r.threshold || r.reorder_threshold)
         : null,
-      // `.trim()` first, as `reorder_threshold` above already does. A cell
-      // holding only spaces is truthy, and `parseFloat("  ")` is NaN —
-      // which survives as far as JSON, where it becomes null by accident
-      // rather than by decision. Same guard, same answer, on purpose.
+      // 0.00 is NOT SET for a price — decided 2026-12-02. AdaPOS writes it
+      // where it has no value, and the two "needs a price" views filter on
+      // IS NULL, so a stored 0 would drop off them while still having no
+      // price. `priceFromCell` also handles the whitespace-only cell that
+      // `parseFloat` turned into NaN. See src/lib/product-import.ts.
       //
-      // NOTE, and it is a decision still open: "0.00" is truthy and stores
-      // as 0, while an empty cell stores as NULL. AdaPOS writes 0.00 where
-      // it has no price, and `products_without_selling_price` and
-      // `selling_prices_outstanding` both filter on `selling_price IS
-      // NULL` — so an imported 0.00 drops OFF the list of products needing
-      // a price while still having none. That is the "looks answered"
-      // defect 015 and 060 were about. Left as-is pending the owner's word.
-      cost_price: r.cost_price?.trim() ? parseFloat(r.cost_price) : null,
-      selling_price: r.selling_price?.trim() ? parseFloat(r.selling_price) : null,
+      // `reorder_threshold` above is deliberately NOT given this
+      // treatment: zero there is a real answer.
+      cost_price: priceFromCell(r.cost_price),
+      selling_price: priceFromCell(r.selling_price),
       supplier: r.supplier || null, type,
     }))
     if (!upserts.length) { toast("err", "No valid rows found. Check CSV headers."); return }
