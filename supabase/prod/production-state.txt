@@ -37,6 +37,15 @@
 #   <number>  applied <date>   — confirmed applied to production
 #   <number>  pending          — written, NOT yet applied
 #
+# ── AND IT IS CHECKED AGAINST PRODUCTION ─────────────────────────────────
+#
+#   PROD_DB_URL=… npm run reconcile-prod
+#
+# READ ONLY. It compares every line here with `migrations_applied` on
+# production and fails on any difference. Run it before a session's
+# migrations: a hand-maintained file is a belief, and the push guard that
+# reads it is only as good as the belief is true.
+#
 # Dates are the day the owner confirmed it, which is the only record this
 # repository has.
 

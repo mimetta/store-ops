@@ -2199,6 +2199,24 @@ Two false positives found while building it, both worth knowing:
   stop. This is the SECOND checker here to read comments as code (see the
   1,000-row sweep). Strip first, always.
 
+**And the file is checked against production**:
+
+    PROD_DB_URL=… npm run reconcile-prod
+
+READ ONLY. It reads `migrations_applied` and fails on any difference, in
+four kinds. The dangerous one is **said applied, never ran** — the push
+guard is then switched off for that migration and will wave through the
+exact deploy it exists to stop. Run it before a session's migrations.
+
+It refuses a connection string that does not name the production project:
+reconciling a file about production against UAT would report agreement
+about the wrong database. All four difference kinds were proved by
+pointing a copy at UAT and editing the file to produce each.
+
+Dates come back formatted in Bangkok, from SQL. `toISOString()` would give
+the UTC day, which for a migration applied in the Bangkok evening is the
+day before — the mistake 095 already made once.
+
 What it cannot do, so it is not over-trusted: it believes the file. If a
 line says `applied` and it was not, the check is silent —
 `PROD_DB_URL=… npm run what-has-run` is the authority on what RAN, this is

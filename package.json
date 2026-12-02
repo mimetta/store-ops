@@ -49,6 +49,7 @@
     "test:phone-reach": "tsx tests/phone-reach.test.ts",
     "check:rebuilt-tables": "node scripts/uat/check-rebuilt-tables.mjs",
     "check:sql-write-paths": "node scripts/uat/check-sql-write-paths.mjs",
+    "reconcile-prod": "node scripts/prod/reconcile-production-state.mjs",
     "check:deploy-order": "node scripts/uat/check-deploy-order.mjs",
     "check:unpaged-reads": "node scripts/uat/check-unpaged-reads.mjs",
     "check:dark-surfaces": "node scripts/uat/check-dark-surfaces.mjs",
