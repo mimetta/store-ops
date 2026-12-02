@@ -60,5 +60,5 @@
 108  applied 2026-12-02
 109  applied 2026-12-02
 110  applied 2026-12-02
-111  pending
-112  pending
+111  applied 2026-12-02
+112  applied 2026-12-02
