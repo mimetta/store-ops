@@ -106,7 +106,7 @@ export default function CountriesClient({
 
       <div className="card card-pad mb-3 flex flex-wrap items-end gap-3">
         <label className="flex-1 min-w-[160px]">
-          <span className="text-xs text-muted">Branch</span>
+          <span className="text-xs text-muted">Shop</span>
           <select className="input w-full" value={branchId}
                   onChange={(e) => go("branch", e.target.value)}>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -125,7 +125,7 @@ export default function CountriesClient({
       <div className="card card-pad mb-3">
         {!posExport ? (
           <p className="text-[13px] text-muted">
-            This branch has no POS, so there is no bill count to compare
+            This shop has no POS, so there is no bill count to compare
             against — key what you counted.
           </p>
         ) : importedTotal === 0 ? (

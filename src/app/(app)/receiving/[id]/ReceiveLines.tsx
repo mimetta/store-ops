@@ -261,7 +261,7 @@ export default function ReceiveLines({
 
       <div className="flex gap-2.5 mb-3.5 flex-wrap">
         <div className="stat flex-1 min-w-[132px]">
-          <div className="text-[11px] text-subtle mb-1">Branch</div>
+          <div className="text-[11px] text-subtle mb-1">Shop</div>
           <div className="text-xl font-medium leading-none">{branchName}</div>
           <div className="text-[11px] text-muted mt-1">
             {isTransfer

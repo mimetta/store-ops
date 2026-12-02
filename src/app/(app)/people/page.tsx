@@ -50,7 +50,7 @@ export default async function PeoplePage() {
       <div className="empty">
         <p className="empty-title">You do not have access to people.</p>
         <p className="empty-hint">
-          Roles, branches and employment details are maintained by an
+          Roles, shops and employment details are maintained by an
           administrator or the People team.
         </p>
       </div>

@@ -35,7 +35,7 @@ export default async function SalesByProductPage({ searchParams }: {
     )
   }
   const scope = await resolveScope(searchParams)
-  if (!scope) return <NoRows title="Sales by product" what="No branches to show." />
+  if (!scope) return <NoRows title="Sales by product" what="No shops to show." />
 
   const npd = searchParams.npd === "only" || searchParams.npd === "without"
     ? searchParams.npd : "all"

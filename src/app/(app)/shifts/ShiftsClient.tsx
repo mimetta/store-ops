@@ -176,9 +176,9 @@ export default function ShiftsClient({
 
         {branches.length > 1 && (
           <label className="pill">
-            <span className="text-xs text-muted">Branch</span>
+            <span className="text-xs text-muted">Shop</span>
             <select value={branchId ?? ""} onChange={(e) => go({ branch: e.target.value })}
-                    aria-label="Branch" className="bg-transparent text-xs text-ink outline-none">
+                    aria-label="Shop" className="bg-transparent text-xs text-ink outline-none">
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </label>
@@ -301,7 +301,7 @@ export default function ShiftsClient({
       {tab === "coverage" && (
         <div className="card card-pad">
           <div className="flex items-baseline gap-2.5 mb-2 flex-wrap">
-            <h2 className="text-[15px] font-medium flex-1 min-w-0">Branch coverage</h2>
+            <h2 className="text-[15px] font-medium flex-1 min-w-0">Shop coverage</h2>
             <span className="text-xs text-muted">People on shift each day</span>
           </div>
           {coverage.length === 0 || coverage.every((c) => c.days.every((d) => d.onShift === 0)) ? (
@@ -311,7 +311,7 @@ export default function ShiftsClient({
               <table className="text-[12px]" style={{ minWidth: `${160 + coverage[0].days.length * 26}px` }}>
                 <thead>
                   <tr className="text-muted">
-                    <th className="text-left py-1.5 pr-2 font-medium sticky left-0 bg-white min-w-[130px]">Branch</th>
+                    <th className="text-left py-1.5 pr-2 font-medium sticky left-0 bg-white min-w-[130px]">Shop</th>
                     {coverage[0].days.map((d) => (
                       <th key={d.date}
                           className={`font-medium w-[26px] text-center ${holidays[d.date] ? "text-danger-70" : isWeekend(d.date) ? "text-subtle" : ""}`}
@@ -363,8 +363,8 @@ export default function ShiftsClient({
         people.length === 0 ? (
           <div className="card card-pad">
             <p className="text-[13px] text-muted m-0">
-              Nobody is assigned to this branch yet. A roster needs people on the shop
-              floor — a KA or a supervisor with this branch set on their profile.
+              Nobody is assigned to this shop yet. A roster needs people on the shop
+              floor — a KA or a supervisor with this shop set on their profile.
             </p>
           </div>
         ) : !hasAnyRoster && !editing ? (
@@ -404,7 +404,7 @@ export default function ShiftsClient({
             <div className="card card-pad">
               <div className="flex items-baseline gap-2.5 mb-2 flex-wrap">
                 <h2 className="text-[15px] font-medium flex-1 min-w-0">Roster</h2>
-                {!isManager && <span className="text-xs text-muted">Your branch</span>}
+                {!isManager && <span className="text-xs text-muted">Your shop</span>}
                 {editing && <span className="text-xs text-brown">Tap a day to change it</span>}
               </div>
 
@@ -596,7 +596,7 @@ export default function ShiftsClient({
                   counting towards their commission.
                 </p>
                 <div className="flex gap-2 flex-wrap">
-                  {["Called in sick", "Did not come in", "Sent home", "Branch closed"].map((r) => (
+                  {["Called in sick", "Did not come in", "Sent home", "Shop closed"].map((r) => (
                     <button key={r}
                       onClick={() => { act(() => markNotWorked(row.id, r), () => `Marked: ${r}.`); setPicking(null) }}
                       disabled={busy} className="pill min-h-[38px] text-muted">{r}</button>

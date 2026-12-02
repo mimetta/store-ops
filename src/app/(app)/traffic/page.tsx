@@ -30,7 +30,7 @@ export default async function TrafficPage({ searchParams }: {
   // screen and a confused person.
   const { branches, homeId } = await myShops()
   if (!branches.length) {
-    return <div className="empty"><p className="empty-title">No branches to show.</p></div>
+    return <div className="empty"><p className="empty-title">No shops to show.</p></div>
   }
 
   // Their OWN branch by default, not whichever sorts first.

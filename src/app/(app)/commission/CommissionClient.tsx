@@ -169,7 +169,7 @@ export default function CommissionClient({
               <table className="w-full text-[12px] min-w-[560px]">
                 <thead>
                   <tr className="text-muted text-left">
-                    <th className="font-normal pb-1.5">Branch</th>
+                    <th className="font-normal pb-1.5">Shop</th>
                     <th className="font-normal pb-1.5 text-right">Sales excl. VIP</th>
                     <th className="font-normal pb-1.5 text-right">Goal</th>
                     <th className="font-normal pb-1.5 text-right">Achieved</th>
@@ -265,7 +265,7 @@ export default function CommissionClient({
 
             {noGoal.length > 0 && (
               <p className="text-[11px] text-amber-70 mt-2">
-                {noGoal.length === 1 ? "1 branch has" : `${noGoal.length} branches have`} no
+                {noGoal.length === 1 ? "1 shop has" : `${noGoal.length} branches have`} no
                 goal for {monthLabel(month)}, so {noGoal.length === 1 ? "it earns" : "they earn"} nothing
                 — that is a missing goal, not a pool of zero.
                 {canSet && " Set one by tapping “not set”."}

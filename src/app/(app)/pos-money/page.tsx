@@ -182,7 +182,7 @@ export default function PosMoneyPage() {
           className="bg-panel border border-sand text-ink text-sm rounded-lg px-3 py-1.5 outline-none focus:border-sand/40 disabled:opacity-60 disabled:cursor-default"
         >
           {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          {branches.length === 0 && <option value="">No branches</option>}
+          {branches.length === 0 && <option value="">No shops</option>}
         </select>
         <input
           type="date"

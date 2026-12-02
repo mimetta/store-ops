@@ -187,7 +187,7 @@ export default function ActivityPage() {
             onChange={(e) => setBranchFilter(e.target.value)}
             className="bg-panel border border-sand text-muted text-sm rounded-lg px-3 py-1.5 outline-none focus:border-sand/40"
           >
-            <option value="">All branches</option>
+            <option value="">All shops</option>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
 
@@ -219,7 +219,7 @@ export default function ActivityPage() {
                   <th className="text-left px-4 py-3 text-muted font-medium">Action</th>
                   <th className="text-left px-4 py-3 text-muted font-medium">Module</th>
                   <th className="text-left px-4 py-3 text-muted font-medium">Record</th>
-                  <th className="text-left px-4 py-3 text-muted font-medium">Branch</th>
+                  <th className="text-left px-4 py-3 text-muted font-medium">Shop</th>
                   <th className="text-left px-4 py-3 text-muted font-medium">Details</th>
                 </tr>
               </thead>

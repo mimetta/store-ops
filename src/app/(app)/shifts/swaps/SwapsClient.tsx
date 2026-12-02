@@ -218,7 +218,7 @@ export default function SwapsClient({
                 </div>
                 {free.length === 0 ? (
                   <p className="text-[12px] text-muted mt-1.5">
-                    Everyone at your branch is already working this day.
+                    Everyone at your shop is already working this day.
                   </p>
                 ) : (
                   <select

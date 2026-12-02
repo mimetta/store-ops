@@ -268,7 +268,7 @@ export default function LeavePage() {
 
   function exportCSV() {
     const branchName = branches.find((b) => b.id === hrBranch)?.name ?? ""
-    const header = ["Name", "Role", "Branch", "Work days", "Off days", "Annual leave", "Sick leave", "Personal leave", "Other leave", "Total leave", "Total scheduled days"]
+    const header = ["Name", "Role", "Shop", "Work days", "Off days", "Annual leave", "Sick leave", "Personal leave", "Other leave", "Total leave", "Total scheduled days"]
     const csvRows = hrRows.map((r) => {
       const displayName = r.staff.nickname ?? r.staff.full_name ?? r.staff.id
       const totalLeave = r.annualUsed + r.sickUsed + r.personalUsed + r.otherUsed
@@ -399,7 +399,7 @@ export default function LeavePage() {
                     <tr className="border-b border-sand">
                       {canApproveLeave && <th className="text-left px-4 py-3 text-muted font-medium">Staff</th>}
                       <th className="text-left px-4 py-3 text-muted font-medium">Type</th>
-                      <th className="text-left px-4 py-3 text-muted font-medium">Branch</th>
+                      <th className="text-left px-4 py-3 text-muted font-medium">Shop</th>
                       <th className="text-left px-4 py-3 text-muted font-medium">Dates</th>
                       <th className="text-right px-4 py-3 text-muted font-medium">Days</th>
                       <th className="text-left px-4 py-3 text-muted font-medium">Reason</th>
@@ -476,7 +476,7 @@ export default function LeavePage() {
             {hrLoading ? (
               <div className="card p-12 text-center text-subtle">Loading…</div>
             ) : hrRows.length === 0 ? (
-              <div className="card p-12 text-center text-subtle">No staff found for this branch.</div>
+              <div className="card p-12 text-center text-subtle">No staff found for this shop.</div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {hrRows.map((r) => {

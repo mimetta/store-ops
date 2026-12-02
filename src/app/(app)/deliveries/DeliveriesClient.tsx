@@ -93,10 +93,10 @@ export default function DeliveriesClient({
   if (branches.length === 0) {
     return (
       <div className="empty">
-        <p className="empty-title">No branch can take a delivery.</p>
+        <p className="empty-title">No shop can take a delivery.</p>
         <p className="empty-hint">
           A delivery arrives into a warehouse, and only Song Wat and Talat Noi have
-          one. The consignment branches do not hold our stock — the partner does.
+          one. The consignment shops do not hold our stock — the partner does.
         </p>
       </div>
     )
@@ -128,7 +128,7 @@ export default function DeliveriesClient({
         <div className="card card-pad flex flex-col gap-3">
           <div className="grid sm:grid-cols-3 gap-3">
             <label>
-              <span className="text-xs text-muted">Branch</span>
+              <span className="text-xs text-muted">Shop</span>
               <select value={branchId} onChange={(e) => setBranchId(e.target.value)}
                       className="input-field mt-1">
                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}

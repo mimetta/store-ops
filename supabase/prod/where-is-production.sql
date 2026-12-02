@@ -214,6 +214,13 @@ with artefact(seq, migration, kind, what, present) as (values
   -- Detected from the CHECK's own text, which is the only catalogue trace
   -- a widened constraint leaves. A row holding source='adapos' would be a
   -- fact about today's data, not about whether the migration ran.
+  ('112', '112', 'data',   'the six places that are now also shops', null),
+  ('111', '111', 'schema', 'shop groups, open periods, one sales source',
+    to_regclass('public.shop_groups') is not null
+    and to_regclass('public.shop_open_periods') is not null
+    and (select count(*) from information_schema.columns
+          where table_schema='public' and table_name='branches'
+            and column_name in ('shop_group_code','sales_source')) = 2),
   ('110', '110', 'schema', 'a new product has its own end date',
     (select count(*) from information_schema.columns
       where table_schema='public' and table_name='products'

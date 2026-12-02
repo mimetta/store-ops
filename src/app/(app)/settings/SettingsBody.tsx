@@ -73,7 +73,7 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
       ? await supabase.from("branches").update(payload).eq("id", editing.id)
       : await supabase.from("branches").insert(payload)
     if (error) { toast("err", error.message) } else {
-      toast("ok", editing ? "Branch updated." : "Branch added.")
+      toast("ok", editing ? "Shop updated." : "Shop added.")
       void logActivity({ action: editing ? "branch_updated" : "branch_created", module: "retail_settings", recordLabel: form.name })
       setDrawerOpen(false); load()
     }
@@ -91,7 +91,7 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
       <div className="flex justify-end mb-4">
         <button onClick={openAdd} className="btn-primary text-sm py-2 flex items-center gap-2">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Add Branch
+          Add Shop
         </button>
       </div>
       <div className="card overflow-hidden">
@@ -126,10 +126,10 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
           </tbody>
         </table>
       </div>
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing ? "Edit Branch" : "Add Branch"}>
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={editing ? "Edit Shop" : "Add Shop"}>
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-muted mb-1.5">Branch name *</label>
+            <label className="block text-sm font-medium text-muted mb-1.5">Shop name *</label>
             <input required type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Siam Discovery" className="input-field" />
           </div>
           <div>
@@ -810,7 +810,7 @@ function StockLevelsTab({ toast }: { toast: (t: "ok" | "err", m: string) => void
   return (
     <>
       <div className="flex items-start justify-between mb-4 gap-4">
-        <p className="text-sm text-muted">Set opening stock quantities and branch-specific minimum levels. Branch minimum overrides the global product minimum for alerts.</p>
+        <p className="text-sm text-muted">Set opening stock quantities and shop-specific minimum levels. The shop minimum overrides the global product minimum for alerts.</p>
         <div className="flex gap-2 shrink-0">
           <button
             onClick={() => fileRef.current?.click()}
@@ -834,7 +834,7 @@ function StockLevelsTab({ toast }: { toast: (t: "ok" | "err", m: string) => void
         <div className="note note-g mb-4 items-center">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="text-good-70 shrink-0"><polyline points="20 6 9 17 4 12"/></svg>
           <span className="text-good-70">Imported {importResult.ok} rows successfully.</span>
-          {importResult.skipped > 0 && <span className="text-amber-70">{importResult.skipped} skipped (SKU or branch not found).</span>}
+          {importResult.skipped > 0 && <span className="text-amber-70">{importResult.skipped} skipped (SKU or shop not found).</span>}
           <button onClick={() => setImportResult(null)} className="ml-auto text-subtle hover:text-ink text-xs">Dismiss</button>
         </div>
       )}
@@ -866,7 +866,7 @@ function StockLevelsTab({ toast }: { toast: (t: "ok" | "err", m: string) => void
                 <tr className="border-b border-sand">
                   <th className="text-left px-3 py-2 text-muted font-medium">SKU</th>
                   <th className="text-left px-3 py-2 text-muted font-medium">Product</th>
-                  <th className="text-left px-3 py-2 text-muted font-medium">Branch</th>
+                  <th className="text-left px-3 py-2 text-muted font-medium">Shop</th>
                   <th className="text-right px-3 py-2 text-muted font-medium">Qty</th>
                   <th className="text-right px-3 py-2 text-muted font-medium">Min</th>
                   <th className="text-center px-3 py-2 text-muted font-medium">Status</th>
@@ -884,7 +884,7 @@ function StockLevelsTab({ toast }: { toast: (t: "ok" | "err", m: string) => void
                       {row.valid
                         ? <span className="badge bg-good-50 text-good-70 border border-sage">Ready</span>
                         : <span className="badge bg-danger-50 text-danger-70 border border-danger-60">
-                            {!row.productId ? "SKU not found" : "Branch not found"}
+                            {!row.productId ? "SKU not found" : "Shop not found"}
                           </span>
                       }
                     </td>

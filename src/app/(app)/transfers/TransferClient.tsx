@@ -155,7 +155,7 @@ export default function TransferClient({
             <select
               value={selectedFrom}
               onChange={(e) => router.push(`/transfers?from=${e.target.value}`)}
-              aria-label="Sending branch"
+              aria-label="Sending shop"
               className="bg-transparent text-xs text-ink outline-none"
             >
               {origins.map((o) => (

@@ -66,7 +66,7 @@ export default async function TransfersPage({
       <div className="p-4 md:p-6 max-w-5xl mx-auto">
         <h1 className="text-[22px] font-medium mb-3">Transfers</h1>
         <p className="text-sm text-muted">
-          Your branch has no warehouse, so there is no stock here to send.
+          Your shop has no warehouse, so there is no stock here to send.
         </p>
       </div>
     )

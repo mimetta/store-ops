@@ -239,7 +239,7 @@ export default function DailyEntry({
           <select
             value={branch.id}
             onChange={(e) => go(e.target.value)}
-            aria-label="Branch"
+            aria-label="Shop"
             disabled={branches.length <= 1}
             className="bg-transparent text-xs text-ink outline-none"
           >

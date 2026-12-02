@@ -345,35 +345,52 @@ export type Database = {
       branches: {
         Row: {
           active: boolean | null
+          adapos_shop_code: string | null
           created_at: string | null
           id: string
           location: string | null
           name: string
           pos_branch_code: string | null
           pos_export: boolean
+          sales_source: string | null
+          shop_group_code: string | null
           store_type: string
         }
         Insert: {
           active?: boolean | null
+          adapos_shop_code?: string | null
           created_at?: string | null
           id?: string
           location?: string | null
           name: string
           pos_branch_code?: string | null
           pos_export?: boolean
+          sales_source?: string | null
+          shop_group_code?: string | null
           store_type?: string
         }
         Update: {
           active?: boolean | null
+          adapos_shop_code?: string | null
           created_at?: string | null
           id?: string
           location?: string | null
           name?: string
           pos_branch_code?: string | null
           pos_export?: boolean
+          sales_source?: string | null
+          shop_group_code?: string | null
           store_type?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "branches_shop_group_code_fkey"
+            columns: ["shop_group_code"]
+            isOneToOne: false
+            referencedRelation: "shop_groups"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       calendar_events: {
         Row: {
@@ -4057,6 +4074,96 @@ export type Database = {
           {
             foreignKeyName: "shift_templates_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_groups: {
+        Row: {
+          active: boolean
+          code: string
+          implies_store_type: string
+          label: string
+          sort_order: number
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          implies_store_type: string
+          label: string
+          sort_order?: number
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          implies_store_type?: string
+          label?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      shop_open_periods: {
+        Row: {
+          branch_id: string
+          closed_on: string | null
+          id: string
+          note: string | null
+          opened_on: string
+          recorded_at: string
+          recorded_by: string | null
+        }
+        Insert: {
+          branch_id: string
+          closed_on?: string | null
+          id?: string
+          note?: string | null
+          opened_on: string
+          recorded_at?: string
+          recorded_by?: string | null
+        }
+        Update: {
+          branch_id?: string
+          closed_on?: string | null
+          id?: string
+          note?: string | null
+          opened_on?: string
+          recorded_at?: string
+          recorded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_open_periods_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_open_periods_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "daily_entry_status"
+            referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "shop_open_periods_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_open_periods_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_open_periods_recorded_by_fkey"
+            columns: ["recorded_by"]
             isOneToOne: false
             referencedRelation: "staff_details_outstanding"
             referencedColumns: ["id"]

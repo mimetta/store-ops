@@ -91,7 +91,7 @@ export default function PeopleClient({
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name, email or branch"
+          placeholder="Search name, email or shop"
           className="input-field max-w-xs"
         />
         <label className="flex items-center gap-2 text-xs text-muted">
@@ -127,7 +127,7 @@ export default function PeopleClient({
             <span>
               They get an email and set their own password — nobody types one for
               them, and nothing goes over chat. They arrive with{" "}
-              <strong>no role and no branch</strong>, and can sign in and see
+              <strong>no role and no shop</strong>, and can sign in and see
               nothing until you give them one here. That is deliberate: inviting
               somebody and deciding what they are are two decisions.
             </span>
@@ -303,7 +303,7 @@ function PersonDrawer({
 
           {/* ── employment facts ─────────────────────────────────────────── */}
           <div>
-            <label className="block text-xs text-muted mb-1.5">Branch</label>
+            <label className="block text-xs text-muted mb-1.5">Shop</label>
             <select
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
@@ -373,7 +373,7 @@ function PersonDrawer({
             <p className="note note-i">
               <span>
                 These are your own details. An administrator changes them, so that
-                nobody can move their own branch or work days.
+                nobody can move their own shop or work days.
               </span>
             </p>
           )}

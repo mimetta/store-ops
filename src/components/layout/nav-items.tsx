@@ -214,7 +214,10 @@ const MANAGEMENT_ITEMS: NavItem[] = [
 const SETTING_ITEMS: NavItem[] = [
   // Team is /people — the one place a person is added or removed.
   { label: "Team",         href: "/people",              icon: <Icon d={PEOPLE_ICON} />,   needs: ["people.manage"] },
-  { label: "Store",        href: "/settings/store",      icon: <Icon d={HOME_ICON} />,     needs: ["settings"] },
+  // "Shop", not "Store": one word for the thing everywhere a person reads
+  // it. The ROUTE stays /settings/store — an address people have
+  // bookmarked, and renaming it buys nothing the label does not.
+  { label: "Shop",         href: "/settings/store",      icon: <Icon d={HOME_ICON} />,     needs: ["settings"] },
   { label: "Product",      href: "/settings/product",    icon: <Icon d={STOCK_ICON} />,    needs: ["settings"] },
   { label: "Consumable",   href: "/settings/consumable", icon: <Icon d={COUNT_ICON} />,    needs: ["settings"] },
   { label: "Stock level",  href: "/settings/stock-level", icon: <Icon d={REPORTS_ICON} />, needs: ["settings"] },

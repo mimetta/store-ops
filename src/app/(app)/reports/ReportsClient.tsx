@@ -101,14 +101,14 @@ export default function ReportsClient({
 
         {branches.length > 1 && tab !== "warehouse" && (
           <label className="pill">
-            <span className="text-xs text-muted">Branch</span>
+            <span className="text-xs text-muted">Shop</span>
             <select
               value={branchId ?? ""}
               onChange={(e) => go({ branch: e.target.value || null })}
-              aria-label="Branch"
+              aria-label="Shop"
               className="bg-transparent text-xs text-ink outline-none"
             >
-              <option value="">All branches</option>
+              <option value="">All shops</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </label>
@@ -170,7 +170,7 @@ export default function ReportsClient({
             onExport={download}
             busy={busy}
             empty={inventory.length === 0 ? "No stock records." : null}
-            head={["Branch", "Product", "On hand", "Unit", "Reorder at", "Value"]}
+            head={["Shop", "Product", "On hand", "Unit", "Reorder at", "Value"]}
             align={["", "", "r", "", "r", "r"]}
             rows={inventory.map((r) => {
               const isLow = r.minimum != null && r.onHand < r.minimum
@@ -264,7 +264,7 @@ export default function ReportsClient({
             onExport={download}
             busy={busy}
             empty={movements.length === 0 ? "No movement matches these filters." : null}
-            head={["When", "Branch", "Product", "Type", "Qty", "Reference"]}
+            head={["When", "Shop", "Product", "Type", "Qty", "Reference"]}
             align={["", "", "", "", "r", ""]}
             rows={movements.map((m) => [
               <span key="w" className="text-muted whitespace-nowrap text-[12px]">
@@ -309,12 +309,12 @@ export default function ReportsClient({
             onExport={download}
             busy={busy}
             empty={warehouses.length === 0 ? "No warehouses." : null}
-            head={["Code", "Warehouse", "Branch", "Scope", "Lines", "Units"]}
+            head={["Code", "Warehouse", "Shop", "Scope", "Lines", "Units"]}
             align={["", "", "", "", "r", "r"]}
             rows={warehouses.map((w) => [
               <span key="c" className="font-mono text-[12px]">{w.whCode}</span>,
               <span key="n" className="truncate block max-w-[200px]">{w.name}</span>,
-              w.branch ?? <span key="b" className="text-subtle">central — no branch</span>,
+              w.branch ?? <span key="b" className="text-subtle">central — no shop</span>,
               <span key="s" className={`text-[11px] px-2 py-0.5 rounded-full border whitespace-nowrap ${
                 w.inScope ? "bg-good-50 text-good-70 border-sage" : "bg-panel text-subtle border-sand"
               }`}>{w.inScope ? "In scope" : "Out"}</span>,

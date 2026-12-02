@@ -211,7 +211,7 @@ export default async function SalesImportPage() {
     return (
       <div className="p-4 md:p-6 max-w-5xl mx-auto">
         <h1 className="text-[22px] font-medium mb-3">Import sales</h1>
-        <p className="text-sm text-muted">There is no branch here you can import for.</p>
+        <p className="text-sm text-muted">There is no shop here you can import for.</p>
       </div>
     )
   }

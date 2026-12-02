@@ -164,7 +164,7 @@ export function CheckSlot({ n, kind, title, blurb, branchId, posBranch }: {
               status={status} detail={detail}>
       {!posBranch ? (
         <p className="text-[13px] text-muted">
-          This branch has no POS, so AdaPOS prints no report for it. Its units
+          This shop has no POS, so AdaPOS prints no report for it. Its units
           are keyed by hand on Sales by product.
         </p>
       ) : (

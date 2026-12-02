@@ -43,7 +43,7 @@ export default async function DailySalesPage({ searchParams }: {
     )
   }
   const scope = await resolveScope(searchParams)
-  if (!scope) return <NoRows title="Daily sales" what="No branches to show." />
+  if (!scope) return <NoRows title="Daily sales" what="No shops to show." />
 
   const vip = searchParams.vip === "only" || searchParams.vip === "without"
     ? searchParams.vip : "all"

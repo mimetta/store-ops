@@ -347,7 +347,7 @@ export default function CalendarPage() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-muted mb-1.5">Branch</label>
+            <label className="block text-sm font-medium text-muted mb-1.5">Shop</label>
             <BranchSelect branches={branches} value={form.branch_id} onChange={(id) => setForm({ ...form, branch_id: id })} allLabel="All branches" />
           </div>
           <div className="grid grid-cols-2 gap-3">

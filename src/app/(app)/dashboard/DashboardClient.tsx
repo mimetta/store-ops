@@ -230,14 +230,14 @@ export default function DashboardClient({
 
         {branches.length > 1 && (
           <label className="pill">
-            <span className="text-xs text-muted">Branch</span>
+            <span className="text-xs text-muted">Shop</span>
             <select
               value={selectedBranch ?? ""}
               onChange={(e) => go({ branch: e.target.value || null })}
-              aria-label="Branch"
+              aria-label="Shop"
               className="bg-transparent text-xs text-ink outline-none"
             >
-              <option value="">All branches</option>
+              <option value="">All shops</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </label>
@@ -319,7 +319,7 @@ export default function DashboardClient({
                   <div className="overflow-x-auto">
                     <table className="w-full text-[13px]">
                       <thead><tr className="text-left text-muted">
-                        <th className="py-1 pr-2 font-medium">Branch</th>
+                        <th className="py-1 pr-2 font-medium">Shop</th>
                         <th className="py-1 pr-2 font-medium text-right">Total</th>
                         <th className="py-1 pr-2 font-medium text-right">Excl. VIP</th>
                         <th className="py-1 font-medium text-right">VIP</th>
@@ -376,7 +376,7 @@ export default function DashboardClient({
                     {isOpen && (
                       <div className="pb-2.5">
                         {list.length === 0 ? (
-                          <p className="text-[13px] text-muted py-2">No units recorded for this branch in this period.</p>
+                          <p className="text-[13px] text-muted py-2">No units recorded for this shop in this period.</p>
                         ) : list.slice(0, 10).map((p) => (
                           <div key={p.sku} className="flex items-center gap-2.5 py-1.5 border-t border-sand">
                             <span className="flex-1 min-w-0 truncate text-[13px]">{p.name}</span>
@@ -430,7 +430,7 @@ export default function DashboardClient({
                     </tbody>
                   </table>
                 </div>
-                <p className="text-[11px] text-subtle uppercase tracking-wide mb-1">By branch</p>
+                <p className="text-[11px] text-subtle uppercase tracking-wide mb-1">By shop</p>
                 {byBranch.map((b) => {
                   const list = countriesByBranch[b.branchId] ?? []
                   const isOpen = openBranch === `bills-${b.branchId}`

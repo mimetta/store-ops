@@ -515,7 +515,7 @@ export default function StockPage() {
           className="bg-panel border border-sand text-ink text-sm rounded-lg px-3 py-1.5 outline-none focus:border-sand/40 disabled:opacity-60 disabled:cursor-default"
         >
           {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          {branches.length === 0 && <option value="">No branches</option>}
+          {branches.length === 0 && <option value="">No shops</option>}
         </select>
 
         <input
@@ -704,7 +704,7 @@ export default function StockPage() {
             {loading ? (
               <tr><td colSpan={colCount} className="px-4 py-16 text-center text-subtle">Loading…</td></tr>
             ) : !selectedBranch ? (
-              <tr><td colSpan={colCount} className="px-4 py-16 text-center text-subtle">Select a branch to view stock.</td></tr>
+              <tr><td colSpan={colCount} className="px-4 py-16 text-center text-subtle">Select a shop to view stock.</td></tr>
             ) : filtered.length === 0 ? (
               <tr><td colSpan={colCount} className="px-4 py-16 text-center text-subtle">No products found.</td></tr>
             ) : filtered.map((r) => {

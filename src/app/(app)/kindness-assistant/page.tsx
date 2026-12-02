@@ -122,7 +122,7 @@ export default async function KindnessAssistantPage() {
               <tr className="text-left text-subtle text-[11px]">
                 <th className="py-1.5">Name</th>
                 <th className="py-1.5">Position</th>
-                <th className="py-1.5">Branch</th>
+                <th className="py-1.5">Shop</th>
                 <th className="py-1.5">Employment</th>
                 {maySeePay && <th className="py-1.5 text-right">Pay rate</th>}
               </tr>

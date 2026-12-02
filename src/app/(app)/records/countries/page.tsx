@@ -30,7 +30,7 @@ export default async function BillByCountryPage({ searchParams }: {
   const { branches: myBranches, homeId } = await myShops()
   const branches = myBranches.map((b) => ({ id: b.id, name: b.name, pos_export: b.posExport }))
   if (!branches.length) {
-    return <div className="empty"><p className="empty-title">No branches to show.</p></div>
+    return <div className="empty"><p className="empty-title">No shops to show.</p></div>
   }
 
   // Default to the signed-in person's OWN branch. A KA opening this should

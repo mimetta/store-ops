@@ -144,7 +144,7 @@ export default function KeyedUnitsEntry({
       {products.length === 0 ? (
         <p className="text-[13px] text-muted py-2">
           No products to key against. The product master has not reached this
-          branch yet.
+          shop yet.
         </p>
       ) : (
         <>

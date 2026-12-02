@@ -145,7 +145,7 @@ export default function ImportClient({
           <select
             value={branchId}
             onChange={(e) => { setBranchId(e.target.value); reset() }}
-            aria-label="Branch"
+            aria-label="Shop"
             disabled={branches.length <= 1}
             className="bg-transparent text-xs text-ink outline-none"
           >
@@ -210,7 +210,7 @@ export default function ImportClient({
           >
             <div aria-hidden="true" className="text-2xl text-subtle">▣</div>
             <p className="mt-2 mb-0.5 text-ink">Drop the report file here</p>
-            <p className="text-xs text-muted m-0">Excel or CSV, one branch per file</p>
+            <p className="text-xs text-muted m-0">Excel or CSV, one shop per file</p>
             <label htmlFor="salesfile" className="btn-primary inline-block mt-3 cursor-pointer min-h-[44px]">
               {busy ? "Reading…" : "Choose file"}
             </label>
@@ -372,7 +372,7 @@ export default function ImportClient({
                       className="mt-0.5 shrink-0"
                     />
                     <span>
-                      Yes — branch <strong className="font-medium">{analysis.fileBranchCode}</strong>{" "}
+                      Yes — shop <strong className="font-medium">{analysis.fileBranchCode}</strong>{" "}
                       ({analysis.fileBranchName}) is {branch.name}. This is recorded once, and
                       from then on a file from any other branch is refused.
                     </span>
@@ -380,7 +380,7 @@ export default function ImportClient({
                 )}
 
                 <p className="text-xs text-muted mt-3 mb-2.5">
-                  Bill numbers are unique per branch, so importing the same file again
+                  Bill numbers are unique per shop, so importing the same file again
                   updates those bills rather than duplicating them.
                 </p>
                 <button onClick={doImport} disabled={busy || !ready} className="btn-primary w-full">

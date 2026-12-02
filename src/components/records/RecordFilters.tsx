@@ -45,7 +45,7 @@ export default function RecordFilters({
   return (
     <div className="card card-pad mb-3 flex flex-wrap items-end gap-3">
       <label className="flex-1 min-w-[160px]">
-        <span className="text-xs text-muted">Branch</span>
+        <span className="text-xs text-muted">Shop</span>
         <select
           className="input w-full"
           value={branchId}
