@@ -148,8 +148,9 @@ const DATA_RECORD_ITEMS: NavItem[] = [
   // was dropped: a capability is a fact about a person, and which shop they
   // are standing in is not.
   { label: "Key in the day", href: "/records/day", icon: <Icon d={MONEY_ICON} />, needs: ["sales.manual"] },
+  // Daily bill folded in here (step 3b): a day row opens onto its bills,
+  // so the two are one page and /records/bills redirects.
   { label: "Daily sales",  href: "/records/sales",    icon: <Icon d={DASH_ICON} />,   needs: ["bills"] },
-  { label: "Daily bill",   href: "/records/bills",    icon: <Icon d={LEAVE_ICON} />,  needs: ["bills"] },
   // Sales by product is also where a branch with NO POS keys its units —
   // B3 moved that entry here and removed the separate "Units sold" item.
   // One screen per subject: this one is "what sold, and how much of it",

@@ -5,9 +5,20 @@ import { can } from "@/lib/permissions"
 import { money, NoRows } from "@/components/records/shared"
 import Link from "next/link"
 import { bangkokToday } from "@/lib/day"
+import DaysAndBills, { type BillRow } from "./DaysAndBills"
 
 /**
- * Daily sales — one row per day, from the bills.
+ * Daily sales — the day, and the bills inside it.
+ *
+ * ── ONE PAGE, WAS TWO ─────────────────────────────────────────────────────
+ *
+ * "Daily sales" (a row per day) and "Daily bill" (a row per bill) read the
+ * same bills through the same filters at the same branch, and the question
+ * people actually have crosses both: that Tuesday looks wrong, what was in
+ * it? Answering it meant leaving the page and re-choosing everything. A day
+ * row now opens onto its bills. `/records/bills` redirects here.
+ *
+ * Originally: one row per day, from the bills.
  *
  * Bill-level, so it carries the POS's own per-bill rounding and ties to the
  * AdaPOS sales-by-bill report. Talat Noi October: 108 bills, 134,919.00.
@@ -117,13 +128,51 @@ export default async function DailySalesPage({ searchParams }: {
     )
   }
 
-  const { data } = await supabase
-    .from("sales_daily_totals")
-    .select("bill_date, bills, vip_bills, gross, discount, net, vip_net, non_vip_net")
-    .eq("branch_id", scope.branchId)
-    .gte("bill_date", scope.from)
-    .lte("bill_date", scope.to)
-    .order("bill_date")
+  // ── PostgREST CAPS A READ AT 1,000 ROWS, AND `.limit()` DOES NOT RAISE IT
+  //
+  // The retired Daily bill page asked for `.limit(2000)` and showed what
+  // came back, with a note that appeared only when it got 2,000 or more.
+  // It never did: Supabase's `db-max-rows` is 1,000, so a month of Song
+  // Wat's bills — 1,120 — arrived as 1,000, the note stayed hidden, and
+  // the page's own "N bills, ฿total" header was short by 120 bills and
+  // their money. Measured while merging the two pages, not theorised.
+  //
+  // So the bills are PAGED in explicit 1,000-row slices until the range is
+  // exhausted or the ceiling is reached. The ceiling is ours and is
+  // reported honestly when it bites, rather than being a property of a
+  // server setting nobody reads.
+  const PAGE = 1000
+  const BILL_CEILING = 6000
+
+  const billsP = (async () => {
+    const out: unknown[] = []
+    for (let from = 0; from < BILL_CEILING; from += PAGE) {
+      const { data: slice, error } = await supabase
+        .from("sales_bills")
+        .select("id, bill_number, bill_date, gross_amount, discount_amount, discount_pct, net_amount, is_vip, payment_method")
+        .eq("branch_id", scope.branchId)
+        .gte("bill_date", scope.from)
+        .lte("bill_date", scope.to)
+        .order("bill_date")
+        .order("bill_number")
+        .range(from, from + PAGE - 1)
+      if (error || !slice) break
+      out.push(...slice)
+      if (slice.length < PAGE) break
+    }
+    return out
+  })()
+
+  const [{ data }, billData] = await Promise.all([
+    supabase
+      .from("sales_daily_totals")
+      .select("bill_date, bills, vip_bills, gross, discount, net, vip_net, non_vip_net")
+      .eq("branch_id", scope.branchId)
+      .gte("bill_date", scope.from)
+      .lte("bill_date", scope.to)
+      .order("bill_date"),
+    billsP,
+  ])
 
   type Row = {
     bill_date: string; bills: number; vip_bills: number
@@ -132,24 +181,26 @@ export default async function DailySalesPage({ searchParams }: {
   }
   const all = (data ?? []) as Row[]
 
-  // The filter picks WHICH FIGURE each row shows, not which rows survive —
-  // a day is still a day when none of its bills were VIP. Except for "VIP
-  // only", where a day with no VIP bill has nothing to say.
-  const rows = all
-    .map((r) => ({
-      ...r,
-      shownBills: vip === "only" ? r.vip_bills
-                : vip === "without" ? r.bills - r.vip_bills
-                : r.bills,
-      shownNet: vip === "only" ? Number(r.vip_net ?? 0)
-              : vip === "without" ? Number(r.non_vip_net ?? 0)
-              : Number(r.net),
-    }))
-    .filter((r) => vip !== "only" || r.vip_bills > 0)
+  const billRows: BillRow[] = ((billData ?? []) as {
+    id: string; bill_number: string; bill_date: string
+    gross_amount: number; discount_amount: number | null; discount_pct: number | null
+    net_amount: number; is_vip: boolean; payment_method: string | null
+  }[]).map((b) => ({
+    id: b.id,
+    date: b.bill_date,
+    number: b.bill_number,
+    paidBy: b.payment_method,
+    gross: Number(b.gross_amount),
+    discount: Number(b.discount_amount ?? 0),
+    discountPct: Number(b.discount_pct ?? 0),
+    net: Number(b.net_amount),
+    isVip: b.is_vip,
+  }))
 
+  // The headline figures are about the WHOLE range and never the filter:
+  // "of which VIP" has to keep meaning the same thing when you switch to
+  // excluding VIP, or the two cards disagree with each other.
   const t = {
-    bills: rows.reduce((a, r) => a + r.shownBills, 0),
-    net: rows.reduce((a, r) => a + r.shownNet, 0),
     vipNet: all.reduce((a, r) => a + Number(r.vip_net ?? 0), 0),
     nonVipNet: all.reduce((a, r) => a + Number(r.non_vip_net ?? 0), 0),
     allNet: all.reduce((a, r) => a + Number(r.net), 0),
@@ -169,58 +220,29 @@ export default async function DailySalesPage({ searchParams }: {
         ]} />}
       />
 
-      <>
-          <div className="flex gap-2.5 mb-3.5 flex-wrap">
-            <Stat label="Total sales" value={money(t.allNet)} hint={`${all.reduce((a,r)=>a+r.bills,0)} bills`} />
-            <Stat label="of which VIP" value={money(t.vipNet)}
-                  hint={`${all.reduce((a,r)=>a+r.vip_bills,0)} bills`} />
-            <Stat label="Excluding VIP" value={money(t.nonVipNet)} hint="the rest" />
-          </div>
+      <div className="flex gap-2.5 mb-3.5 flex-wrap">
+        <Stat label="Total sales" value={money(t.allNet)}
+              hint={`${all.reduce((a, r) => a + r.bills, 0)} bills`} />
+        <Stat label="of which VIP" value={money(t.vipNet)}
+              hint={`${all.reduce((a, r) => a + r.vip_bills, 0)} bills`} />
+        <Stat label="Excluding VIP" value={money(t.nonVipNet)} hint="the rest" />
+      </div>
 
-          <div className="card card-pad">
-            {rows.length === 0 ? (
-              <p className="text-center py-6 px-4 text-muted text-[13px]">
-                {vip === "only"
-                  ? "No VIP bills in this range. A bill is VIP when its total discount is 20% or more."
-                  : "No bills in this range."}
-              </p>
-            ) : (
-              <table className="w-full text-[13px]">
-                <thead>
-                  <tr className="text-left text-subtle text-[11px]">
-                    <th className="py-1.5">Day</th>
-                    <th className="py-1.5 text-right">Bills</th>
-                    <th className="py-1.5 text-right">Gross</th>
-                    <th className="py-1.5 text-right">Discount</th>
-                    <th className="py-1.5 text-right">Net</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.bill_date} className="border-t border-sand">
-                      <td className="py-2">{r.bill_date}</td>
-                      <td className="py-2 text-right num-c">{r.shownBills}</td>
-                      <td className="py-2 text-right num-c">{vip === "all" ? money(Number(r.gross)) : "—"}</td>
-                      <td className="py-2 text-right num-c">{vip === "all" ? money(Number(r.discount)) : "—"}</td>
-                      <td className="py-2 text-right num-c">{money(r.shownNet)}</td>
-                    </tr>
-                  ))}
-                  <tr className="border-t-2 border-sand font-medium">
-                    <td className="py-2">Total</td>
-                    <td className="py-2 text-right num-c">{t.bills}</td>
-                    <td className="py-2 text-right num-c">
-                      {vip === "all" ? money(rows.reduce((a,r)=>a+Number(r.gross),0)) : "—"}
-                    </td>
-                    <td className="py-2 text-right num-c">
-                      {vip === "all" ? money(rows.reduce((a,r)=>a+Number(r.discount),0)) : "—"}
-                    </td>
-                    <td className="py-2 text-right num-c">{money(t.net)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            )}
-          </div>
-      </>
+      <DaysAndBills
+        days={all.map((r) => ({
+          date: r.bill_date,
+          bills: r.bills,
+          vipBills: r.vip_bills,
+          gross: Number(r.gross),
+          discount: Number(r.discount),
+          net: Number(r.net),
+          vipNet: Number(r.vip_net ?? 0),
+          nonVipNet: Number(r.non_vip_net ?? 0),
+        }))}
+        bills={billRows}
+        vip={vip}
+        capped={billRows.length >= BILL_CEILING}
+      />
     </div>
   )
 }

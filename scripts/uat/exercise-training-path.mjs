@@ -80,7 +80,8 @@ const OCT = `branch=${talat.id}&from=2026-10-01&to=2026-10-31`
 console.log("\n── DATA RECORD, as a Talat Noi trainee ──")
 await works("Import",                  "/sales/import", null)
 await works("Daily sales",             `/records/sales?${OCT}`, "134,919.00")
-await works("Daily bill",              `/records/bills?${OCT}`, "Daily bill")
+// Daily bill folded into Daily sales (step 3b) — the bills are inside the
+// day rows now, and /records/bills redirects here.
 // Sales by payment method is RETIRED (step 3a). The figures it showed are
 // still read by Cash, which reconciles a counted drawer against them.
 await works("Cash reads the payment figures", "/pos-money", null)

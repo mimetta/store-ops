@@ -20,6 +20,15 @@ const nextConfig = {
       // TEMPORARY, by design: step 3(b) folds Daily sales and Daily bill
       // into one page, and this should point there when it exists.
       { source: "/records/payments", destination: "/records/sales", permanent: false },
+
+      // ── Daily bill, folded into Daily sales ───────────────────────────
+      //
+      // Step 3(b). Not a removal — every bill is still on screen, inside
+      // the day it belongs to, which is where somebody looking at a
+      // suspicious day total is already pointing. The address is in
+      // people's history and on the sidebar they used yesterday, so it
+      // redirects rather than 404ing.
+      { source: "/records/bills", destination: "/records/sales", permanent: false },
     ]
   },
 }
