@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { readAll } from "@/lib/supabase/read-all"
 import { can, branchScope } from "@/lib/permissions"
 import type { Profile } from "@/types/database"
 import type { NameDifference } from "./NameDifferences"
@@ -46,6 +47,7 @@ export default async function SalesImportPage() {
     .eq("active", true)
     .order("name")
 
+  // rows: bounded — one saved column mapping per shop
   const { data: mappingRows } = await supabase
     .from("sales_import_mappings")
     .select("branch_id, format_label, updated_at")
@@ -73,6 +75,7 @@ export default async function SalesImportPage() {
       mappingLabel: mapped.get(b.id)?.format_label ?? null,
     }))
 
+  // rows: bounded — the import history, and the card shows the last 10
   const { data: past } = await supabase
     .from("sales_imports")
     .select("id, file_name, period_start, period_end, rows_read, bills_inserted, bills_updated, unmatched_skus, imported_at, branches(name)")
@@ -114,14 +117,22 @@ export default async function SalesImportPage() {
   // branch_id and bill_date only — PostgREST cannot GROUP BY, so the count
   // is done here. A month at the busiest branch is ~1,100 rows, which is a
   // cheap payload for a figure somebody checks daily.
-  const { data: billDays } = await supabase
-    .from("sales_bills")
-    .select("branch_id, bill_date")
-    .gte("bill_date", `${month}-01`)
-    .lte("bill_date", `${month}-31`)
+  // rows: paged — and this one was already wrong. The comment above says
+  // a month at the busiest shop is about 1,100 rows; PostgREST stops at
+  // 1,000, so the checklist was counting 1,000 of them and drawing a day
+  // as "nothing imported" when the bills were there.
+  const billDays = await readAll<{ branch_id: string; bill_date: string }>(
+    (from, to) => supabase
+      .from("sales_bills")
+      .select("branch_id, bill_date")
+      .gte("bill_date", `${month}-01`)
+      .lte("bill_date", `${month}-31`)
+      .order("bill_date")
+      .range(from, to))
 
   // Codes that have arrived on a bill and are not in the product list.
   // 103's view, scoped by RLS to the branches this person may see.
+  // rows: bounded — one row per unknown code per shop; the card exists to empty it
   const { data: unmatchedRows } = await supabase
     .from("unmatched_sales_skus")
     .select("sku_text, sku_name, branch_id, lines, units, amount, first_seen, last_seen")
@@ -167,10 +178,13 @@ export default async function SalesImportPage() {
   // card renders nothing rather than explaining itself to them.
   let nameDiffs: NameDifference[] = []
   if (can(profile, "settings")) {
-    const { data: diffs } = await supabase
+    // rows: paged — one row per product whose bill name differs; at worst
+    // that is every product we have.
+    const diffs = await readAll((from, to) => supabase
       .from("bill_name_differences")
       .select("product_id, sku, our_name, adapos_name, last_seen_on")
       .order("last_seen_on", { ascending: false })
+      .range(from, to))
     nameDiffs = ((diffs ?? []) as {
       product_id: string; sku: string; our_name: string
       adapos_name: string; last_seen_on: string
@@ -182,7 +196,7 @@ export default async function SalesImportPage() {
 
   const marks: Record<string, DayMark[]> = {}
   const tally = new Map<string, Map<string, number>>()
-  for (const r of (billDays ?? []) as { branch_id: string; bill_date: string }[]) {
+  for (const r of billDays) {
     const byDay = tally.get(r.branch_id) ?? new Map<string, number>()
     byDay.set(r.bill_date, (byDay.get(r.bill_date) ?? 0) + 1)
     tally.set(r.branch_id, byDay)

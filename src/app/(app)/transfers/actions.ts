@@ -65,6 +65,7 @@ export async function sendTransfer(input: {
   if (from.id === to.id) return { ok: false, error: "A transfer cannot go to the place it came from." }
 
   // Only products this shop actually holds.
+  // rows: closed — Transfer opens with Warehouse; page before it does
   const { data: held } = await supabase
     .from("stock_levels")
     .select("product_id, products!inner(active)")

@@ -78,6 +78,7 @@ export default async function FeedbackPage({
     supabase.from("profiles")
       .select("id, full_name, nickname, portal_role")
       .not("portal_role", "in", "(inactive)").order("full_name").is("removed_at", null),
+    // rows: capped — .limit(500); the dashboard API is the paged route for a full history
     supabase.from("customer_feedback")
       .select(`id, happened_on, touchpoint_code, staff_id, statement, sentiment_code,
                outcome_code, barrier_code, product_category_code, customer_type_code,

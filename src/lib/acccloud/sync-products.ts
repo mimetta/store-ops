@@ -208,6 +208,7 @@ export async function syncProductsFromAccCloud(
 
     // ── apply ─────────────────────────────────────────────────────────────
     const skus = Array.from(drafts.keys())
+    // rows: closed — the AccCloud sync is shut for good and this never runs
     const { data: existing, error: exErr } = await supabase
       .from("products")
       .select("sku")
@@ -280,6 +281,7 @@ export async function syncProductsFromAccCloud(
     // schema refuses branchless stock_levels, and store-ops does not manage
     // central stock — its balances remain in erp_import_rows.
     if (syncBalances) {
+      // rows: closed — the AccCloud sync is shut for good and this never runs
       const { data: prodRows, error: prodErr } = await supabase
         .from("products")
         .select("id, sku")

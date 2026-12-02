@@ -89,6 +89,7 @@ export async function previewStockList(form: FormData): Promise<StockListPreview
   const skus = items.map((i) => i.sku)
   const CHUNK = 200
   for (let i = 0; i < skus.length; i += CHUNK) {
+    // rows: paged — chunked in 200s by the loop above, so every code in the file is asked about
     const { data, error } = await sb
       .from("products")
       .select("sku, name, selling_price, source")
@@ -187,6 +188,7 @@ export async function applyStockList(choice: StockListChoice): Promise<StockList
     const have = new Set<string>()
     const CHUNK = 200
     for (let i = 0; i < add.length; i += CHUNK) {
+      // rows: paged — chunked in 200s by the loop above, so every code in the file is asked about
       const { data, error } = await sb.from("products").select("sku")
         .in("sku", add.slice(i, i + CHUNK).map((r) => r.sku))
       if (error) return { ok: false, error: `Could not re-check the product list: ${error.message}` }

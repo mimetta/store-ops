@@ -88,6 +88,7 @@ export default async function TransfersPage({
   ].sort((a, b) => Number(a.isCentral) - Number(b.isCentral) || a.label.localeCompare(b.label))
 
   // What this shop holds, and how much — you cannot send what is not there.
+  // rows: closed — Transfer opens with Warehouse; page before it does
   const { data: levels } = await supabase
     .from("stock_levels")
     .select("product_id, quantity, products!inner(id, sku, name, unit, active)")
@@ -108,6 +109,7 @@ export default async function TransfersPage({
     }))
     .sort((a, b) => a.sku.localeCompare(b.sku))
 
+  // rows: bounded — transfers between our own warehouses, a handful a month
   const { data: history } = await supabase
     .from("transfers")
     .select(`id, reference, transfer_date, status, note,

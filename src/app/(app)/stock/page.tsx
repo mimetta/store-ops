@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { readAll } from "@/lib/supabase/read-all"
 import { SHOP_STORE_TYPES } from "@/lib/branches"
 import { useProfile } from "@/lib/hooks"
 import { can } from "@/lib/permissions"
@@ -167,13 +168,19 @@ export default function StockPage() {
     setLoading(true)
     const sb = createClient()
     const [prodRes, stockRes] = await Promise.all([
-      sb.from("products").select("*").eq("type", type).eq("active", true).order("name"),
-      sb.from("stock_levels").select("*").eq("branch_id", selectedBranch),
+      // rows: paged — the product master, and one stock row per product
+      // at this shop.
+      readAll<Product>((from, to) =>
+        sb.from("products").select("*").eq("type", type).eq("active", true)
+          .order("name").range(from, to)),
+      readAll((from, to) =>
+        sb.from("stock_levels").select("*").eq("branch_id", selectedBranch)
+          .order("product_id").range(from, to)),
     ])
-    const products = (prodRes.data ?? []) as Product[]
+    const products = prodRes
     const stockMap: Record<string, number> = {}
     const minOverrideMap: Record<string, number | null> = {}
-    ;(stockRes.data ?? []).forEach((sl: { product_id: string; quantity: number; minimum_override: number | null }) => {
+    ;(stockRes ?? []).forEach((sl: { product_id: string; quantity: number; minimum_override: number | null }) => {
       stockMap[sl.product_id] = sl.quantity
       minOverrideMap[sl.product_id] = sl.minimum_override ?? null
     })

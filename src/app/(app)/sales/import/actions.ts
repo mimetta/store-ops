@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
+import { readByKeys } from "@/lib/supabase/read-all"
 import { can } from "@/lib/permissions"
 import { parseSalesFile, toDate, toNumber, ParseError, type SheetColumn } from "@/lib/sales-import/parse"
 import { detectMapping, missingRequired, type ColumnMap } from "@/lib/sales-import/fields"
@@ -157,19 +158,23 @@ export async function analyseFile(form: FormData): Promise<Analysis> {
   const periodStart = dates[0]
   const periodEnd = dates[dates.length - 1]
 
-  const { data: known } = await supabase
-    .from("products")
-    .select("id, sku, name")
-    .in("sku", [...skus].slice(0, 2000))
-  const bySku = new Map(((known ?? []) as { id: string; sku: string; name: string }[]).map((p) => [p.sku, p]))
+  // rows: paged — readByKeys chunks the code list. `.slice(0, 2000)` used
+  // to sit here and dropped every code past 2,000, while PostgREST capped
+  // the ANSWER at 1,000 — so a product that exists came back missing and
+  // was reported as an unknown code.
+  const known = await readByKeys<{ id: string; sku: string; name: string }>(
+    [...skus], (chunk) => supabase.from("products").select("id, sku, name").in("sku", chunk))
+  const bySku = new Map(known.map((p) => [p.sku, p]))
   const unmatched = [...skus].filter((s) => !bySku.has(s))
 
-  const { data: existing } = await supabase
-    .from("sales_bills")
-    .select("bill_number")
-    .eq("branch_id", branchId)
-    .in("bill_number", [...bills.keys()].slice(0, 2000))
-  const already = new Set(((existing ?? []) as { bill_number: string }[]).map((b) => b.bill_number))
+  // rows: paged — chunked, so every bill number is asked about. The
+  // `.slice(0, 2000)` that was here dropped the rest, and the answer was
+  // capped at 1,000 anyway: a bill already imported would look new.
+  const existing = await readByKeys<{ bill_number: string }>(
+    [...bills.keys()], (chunk) => supabase
+      .from("sales_bills").select("bill_number").eq("branch_id", branchId)
+      .in("bill_number", chunk))
+  const already = new Set(existing.map((b) => b.bill_number))
 
   const { data: branch } = await supabase
     .from("branches").select("name").eq("id", branchId).maybeSingle()
@@ -306,13 +311,17 @@ export async function runImport(form: FormData): Promise<ImportResult> {
   dates.sort()
 
   const allSkus = [...new Set([...bills.values()].flatMap((b) => b.lines.map((l) => l.sku)))]
-  const { data: known } = await supabase.from("products").select("id, sku").in("sku", allSkus.slice(0, 2000))
-  const bySku = new Map(((known ?? []) as { id: string; sku: string }[]).map((p) => [p.sku, p.id]))
+  // rows: paged — every code is asked about, in chunks.
+  const known = await readByKeys<{ id: string; sku: string }>(
+    allSkus, (chunk) => supabase.from("products").select("id, sku").in("sku", chunk))
+  const bySku = new Map(known.map((p) => [p.sku, p.id]))
   const unmatched = allSkus.filter((s) => !bySku.has(s))
 
-  const { data: before } = await supabase
-    .from("sales_bills").select("bill_number").eq("branch_id", branchId)
-    .in("bill_number", [...bills.keys()].slice(0, 2000))
+  // rows: paged — the same slice-and-cap trap, on bill numbers.
+  const before = await readByKeys<{ bill_number: string }>(
+    [...bills.keys()], (chunk) => supabase
+      .from("sales_bills").select("bill_number").eq("branch_id", branchId)
+      .in("bill_number", chunk))
   const already = new Set(((before ?? []) as { bill_number: string }[]).map((b) => b.bill_number))
 
   const { data: run, error: runErr } = await supabase
@@ -471,13 +480,16 @@ async function analyseAdapos(
 
   const dates = file.bills.map((b) => b.date).sort()
   const skus = [...new Set(file.bills.flatMap((b) => b.lines.map((l) => l.code)))]
-  const { data: known } = await supabase
-    .from("products").select("id, sku, name").in("sku", skus.slice(0, 2000))
-  const bySku = new Map(((known ?? []) as { id: string; sku: string; name: string }[]).map((p) => [p.sku, p]))
+  // rows: paged — every code is asked about, in chunks.
+  const known = await readByKeys<{ id: string; sku: string; name: string }>(
+    skus, (chunk) => supabase.from("products").select("id, sku, name").in("sku", chunk))
+  const bySku = new Map(known.map((p) => [p.sku, p]))
   const unmatched = skus.filter((s) => !bySku.has(s))
 
   const numbers = file.bills.map((b) => b.billNumber)
   const already = new Set<string>()
+  // rows: paged — chunked in 500s below, so every bill number is asked
+  // about and no answer is cut short at the 1,000-row cap.
   for (let i = 0; i < numbers.length; i += 500) {
     const { data } = await supabase
       .from("sales_bills").select("bill_number")
@@ -564,8 +576,10 @@ async function importAdapos(
 
   const dates = file.bills.map((b) => b.date).sort()
   const skus = [...new Set(file.bills.flatMap((b) => b.lines.map((l) => l.code)))]
-  const { data: known } = await supabase.from("products").select("id, sku").in("sku", skus.slice(0, 2000))
-  const bySku = new Map(((known ?? []) as { id: string; sku: string }[]).map((p) => [p.sku, p.id]))
+  // rows: paged — every code is asked about, in chunks.
+  const known = await readByKeys<{ id: string; sku: string }>(
+    skus, (chunk) => supabase.from("products").select("id, sku").in("sku", chunk))
+  const bySku = new Map(known.map((p) => [p.sku, p.id]))
   const unmatched = skus.filter((s) => !bySku.has(s))
 
   const { data: run, error: runErr } = await supabase

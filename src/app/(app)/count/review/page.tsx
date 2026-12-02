@@ -66,6 +66,7 @@ export default async function ReviewPage() {
     )
   }
 
+  // rows: closed — Stock count opens with Warehouse; page before it does
   const { data: chain } = await supabase
     .from("stock_count_line_chain")
     .select("*")
@@ -78,6 +79,7 @@ export default async function ReviewPage() {
   // Lines nobody reached. They carry a NULL variance, so the query above
   // excludes them — but the day cannot close while any remain, so they belong
   // on this screen with their own actions.
+  // rows: closed — Stock count opens with Warehouse; page before it does
   const { data: missedRows } = await supabase
     .from("stock_count_lines")
     .select("id, product_id, skipped, skip_reason, products!inner(sku, name, unit)")

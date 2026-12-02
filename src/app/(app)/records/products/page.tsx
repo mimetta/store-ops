@@ -1,5 +1,6 @@
 import RecordFilters, { ThreeWay } from "@/components/records/RecordFilters"
 import { createClient } from "@/lib/supabase/server"
+import { readAll } from "@/lib/supabase/read-all"
 import { resolveScope, currentProfile, HAND_KEYED_NOTE, NO_BILLS_ACCESS } from "@/lib/records"
 import { can } from "@/lib/permissions"
 import { money, units, HandKeyed, NoRows, RoundingNote } from "@/components/records/shared"
@@ -52,13 +53,25 @@ export default async function SalesByProductPage({ searchParams }: {
   const canKeyUnits = !scope.posExport && can(profile, "sales.manual")
 
   const supabase = createClient()
-  const [{ data }, { count: markedCount }] = await Promise.all([
-    supabase
+
+  type Row = {
+    sku_text: string; product_name: string
+    group_code: string | null; group_name: string | null; unit: string | null
+    units: number; amount: number; was_npd: boolean; npd_ends_on: string | null
+  }
+
+  const [data, { count: markedCount }] = await Promise.all([
+    // rows: paged — one row per product per BILL DATE, so a month at Song
+    // Wat is already about 2,000 and the figures below are sums of them.
+    // Capped, these totals would be wrong and look right.
+    readAll<Row>((from, to) => supabase
       .from("sales_product_rows")
       .select("sku_text, product_name, group_code, group_name, unit, units, amount, was_npd, npd_ends_on")
       .eq("branch_id", scope.branchId)
       .gte("bill_date", scope.from)
-      .lte("bill_date", scope.to),
+      .lte("bill_date", scope.to)
+      .order("sku_text")
+      .range(from, to)),
     // Whether ANYTHING is marked, so "NPD only" can tell "nothing is marked
     // yet" apart from "nothing marked sold in this range". Those need
     // different actions and an empty table says neither.
@@ -66,11 +79,6 @@ export default async function SalesByProductPage({ searchParams }: {
       .not("npd_start_date", "is", null),
   ])
 
-  type Row = {
-    sku_text: string; product_name: string
-    group_code: string | null; group_name: string | null; unit: string | null
-    units: number; amount: number; was_npd: boolean; npd_ends_on: string | null
-  }
 
   // The view is per day per product; fold the days together.
   const byKey = new Map<string, Row>()

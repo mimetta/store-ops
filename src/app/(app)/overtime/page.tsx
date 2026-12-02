@@ -156,6 +156,7 @@ export default async function OvertimePage({
   // ── pay rates ───────────────────────────────────────────────────────────
   let rates: RateRow[] = []
   if (canSeePay) {
+    // rows: bounded — one row per person per effective date, tens of rows
     const { data: rateRows } = await supabase
       .from("pay_rates")
       .select("id, staff_id, effective_from, monthly_salary, hourly_rate, work_days_per_month, note")

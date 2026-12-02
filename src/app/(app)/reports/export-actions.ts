@@ -47,6 +47,7 @@ export async function exportReport(input: {
   if (input.tab === "low") {
     // From the view, so the export contains exactly what the screen shows:
     // only products with a reorder point someone actually set.
+    // rows: closed — Stock movement and Inventory open with Warehouse; page before they do
     const { data } = await supabase
       .from("stock_below_reorder_point")
       .select("shop, sku, product_name, unit, count_frequency, on_hand, reorder_point, short_by")
@@ -65,6 +66,7 @@ export async function exportReport(input: {
   }
 
   if (input.tab === "inventory") {
+    // rows: closed — Stock movement and Inventory open with Warehouse; page before they do
     let q = supabase
       .from("stock_levels")
       .select(`product_id, warehouse_id, quantity,
@@ -73,6 +75,7 @@ export async function exportReport(input: {
     if (input.branchId) q = q.eq("branch_id", input.branchId)
     const { data } = await q
 
+    // rows: closed — Stock movement and Inventory open with Warehouse; page before they do
     const { data: pts } = await supabase
       .from("product_reorder_points").select("product_id, warehouse_id, reorder_point")
     const pointFor = new Map(
@@ -114,6 +117,7 @@ export async function exportReport(input: {
   }
 
   if (input.tab === "movement") {
+    // rows: closed — Stock movement and Inventory open with Warehouse; page before they do
     let q = supabase
       .from("stock_movements")
       .select(`created_at, movement_type, quantity, reference, notes, sales_bill_id,

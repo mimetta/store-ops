@@ -117,6 +117,7 @@ export async function compareAgainstAdaPos(form: FormData): Promise<CompareResul
   const ours = new Map<string, { amount: number; units: number }>()
 
   if (kind === "payment") {
+    // rows: bounded — one row per payment method per day for one shop and month
     const { data } = await supabase.from("sales_payment_rows")
       .select("method, amount")
       .eq("branch_id", branchId).gte("bill_date", from).lte("bill_date", to)
@@ -125,6 +126,7 @@ export async function compareAgainstAdaPos(form: FormData): Promise<CompareResul
       cur.amount += Number(r.amount); ours.set(r.method, cur)
     }
   } else {
+    // rows: bounded — one row per product per day for one shop and month, read to compare totals
     const { data } = await supabase.from("sales_product_rows")
       .select("sku_text, units, amount")
       .eq("branch_id", branchId).gte("bill_date", from).lte("bill_date", to)

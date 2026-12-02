@@ -138,6 +138,7 @@ export async function syncItemMaster(
     // Only products we already hold. The item master returns a few that have
     // never had stock anywhere; importing them here would widen the catalogue
     // as a side effect of a units sync, which is not what this is for.
+    // rows: closed — the AccCloud sync is shut for good and this never runs
     const { data: existing, error: readErr } = await supabase
       .from("products")
       // `name` is carried through only because upsert's INSERT branch would

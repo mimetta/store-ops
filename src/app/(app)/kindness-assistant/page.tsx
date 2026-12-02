@@ -69,6 +69,7 @@ export default async function KindnessAssistantPage() {
 
   // Asked for only when it may be seen. RLS would refuse it anyway; not
   // asking keeps the request honest about what the screen is for.
+  // rows: bounded — one row per person per effective date, tens of rows
   const rates = maySeePay
     ? (await supabase.from("pay_rates")
         .select("staff_id, monthly_salary, effective_from")

@@ -93,6 +93,7 @@ export default function ActivityPage() {
 
   const loadLogs = useCallback(async () => {
     setLoading(true)
+    // rows: capped — .limit(500), and the page says "the most recent 500"
     let q = supabase
       .from("activity_logs")
       .select("*, branches(name)")

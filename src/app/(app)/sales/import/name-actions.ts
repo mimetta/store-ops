@@ -37,6 +37,8 @@ export async function takeAdaposNames(productIds: string[]): Promise<TakeNamesRe
   // browser. A page open for ten minutes may be proposing a name a newer
   // bill has already replaced, and the NAME is what gets written — taking
   // it from the request would let a stale page set a stale name.
+  // rows: bounded — only the ids the person ticked, which is at most
+  // what one screen showed them
   const { data: rows, error: readErr } = await sb
     .from("bill_name_differences")
     .select("product_id, adapos_name")

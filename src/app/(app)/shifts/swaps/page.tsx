@@ -61,6 +61,7 @@ export default async function SwapsPage({
   // RLS already narrows this to: mine, ones I am asked to cover, and — for a
   // manager — my branch's. No branch filter here; adding one would only
   // duplicate the policy and drift from it later.
+  // rows: bounded — swap requests, a handful live at a time
   const { data: reqRows } = await supabase
     .from("shift_swap_requests")
     .select("id, requester_id, branch_id, reason, status, created_at")

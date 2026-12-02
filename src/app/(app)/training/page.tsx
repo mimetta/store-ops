@@ -42,6 +42,7 @@ export default function TrainingPage() {
     if (!profile) return
     setLoading(true)
     const [sessRes, staffRes] = await Promise.all([
+      // rows: bounded — the training session list, tens of rows
       supabase.from("training_sessions").select("*").order("created_at", { ascending: false }),
       canManageTraining
         ? supabase.from("profiles").select("*").is("removed_at", null).order("full_name")
@@ -52,6 +53,7 @@ export default function TrainingPage() {
     setStaff((staffRes.data ?? []) as Profile[])
 
     // Load progress
+    // rows: bounded — one row per person per session
     let pq = supabase.from("training_progress").select("*, profiles(full_name,nickname), training_sessions(title)")
     if (!canManageTraining) pq = pq.eq("staff_id", profile.id)
     const { data: prog } = await pq

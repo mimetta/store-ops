@@ -90,6 +90,7 @@ export default async function KeyInTheDayPage({ searchParams }: {
       // A new product is one somebody MARKED as new. There is no rule here
       // deriving it from a created_at date: "new" is a decision about how a
       // product is being sold, not a fact about when its row was written.
+      // rows: bounded — only products MARKED as new, which is a handful by design
       supabase.from("products")
         .select("id, sku, name, selling_price")
         .not("npd_start_date", "is", null).eq("active", true).order("name"),

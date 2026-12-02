@@ -1,5 +1,6 @@
 import SettingsBody from "../SettingsBody"
 import { createClient } from "@/lib/supabase/server"
+import { readAll } from "@/lib/supabase/read-all"
 import NotInAdapos, { type OrphanProduct } from "./NotInAdapos"
 import StockList from "@/app/(app)/sales/import/StockList"
 import { can } from "@/lib/permissions"
@@ -34,12 +35,15 @@ export default async function Page() {
   // `products_not_in_adapos` is security_invoker, so this read is scoped by
   // the reader's own permissions rather than the view owner's.
   const supabase = createClient()
-  const [{ data }, { data: span }] = await Promise.all([
-    supabase
+  // rows: paged — one row per product nothing has carried for 90 days.
+  // With the product master heading past 1,000, so can this.
+  const [data, { data: span }] = await Promise.all([
+    readAll((from, to) => supabase
       .from("products_to_review")
       .select("id, sku, name, type, grouping, on_count_list, last_bill_date, last_stock_file_date, may_switch_off")
       .order("grouping")
-      .order("name"),
+      .order("name")
+      .range(from, to)),
     supabase
       .from("bill_history_span")
       .select("days_spanned, ninety_days_in")

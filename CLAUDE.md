@@ -2166,6 +2166,62 @@ and the only one with its own handling rule:
 - Overtime stores the **multiplier that was applied**, not a rule to re-derive
   it. A rule change must not silently rewrite last month's approved overtime.
 
+## PostgREST stops at 1,000 rows, and `.limit()` does not raise it
+
+`db-max-rows` is a SERVER setting. A request cannot ask for more, so
+`.limit(2000)` returns 1,000 — no error, no warning, and a perfectly
+plausible short answer. **A read that returns exactly 1,000 rows has almost
+certainly been truncated.**
+
+It bit three times before it became a rule, and each one looked fine:
+
+| | |
+|---|---|
+| the feedback API | served Port's dashboard a partial history |
+| Daily bill | showed 1,000 of Song Wat's 1,120 bills for one month, and its own "N bills, ฿total" header was short by the difference. Its "showing the first 2,000" note was unreachable — it triggered at 2,000 and the ceiling was 1,000 |
+| the Import checklist | counted 1,000 bill-days and drew a day as "nothing imported" when the bills were there. **Its own comment said "a month at the busiest branch is ~1,100 rows"** — the number was written down, above a read that could not return it |
+
+The third is the one worth remembering: somebody measured the size, wrote it
+in a comment, and still did not see that the read could not deliver it.
+
+### `readAll`, `readAllWithFlag`, `readByKeys`
+
+`src/lib/supabase/read-all.ts`. `readAll` takes a FACTORY, not a query — a
+PostgREST builder is a thenable that can only be awaited once, so passing
+the builder would appear to work and silently return the first slice over
+and over.
+
+`readByKeys` is the other half. `.in("sku", [...700 codes])` has TWO
+ceilings: the key list goes in the URL, and the result is still capped. The
+import was slicing keys to 2,000 to dodge the first and getting bitten by
+the second — a product that EXISTS came back missing and was reported as an
+unknown code, with its sales attached to nothing.
+
+### `npm run check:unpaged-reads`
+
+Walks every `.from(...)` chain under `src/` and classifies it. Reasons live
+in ONE declared list, not in 162 inline comments — a rule that needs 162
+comments is a rule nobody can review.
+
+- **BOUNDED** — the table cannot reach 1,000 (seven shops, 201 countries)
+- **SCOPED** — it can, but only over a range no screen asks for, AND the
+  check VERIFIES a narrowing filter is present rather than believing the
+  declaration
+- otherwise a `// rows: paged | capped | bounded — why` marker is required
+
+**A table in neither list fails**, so a new table fails the build until
+somebody decides which it is. Proved to fire by adding an unpaged read.
+
+Two things it does NOT cover, so it is not trusted too far: `.rpc()` calls
+(32 of them — the cap applies there too and the fix is inside SQL), and the
+residual risk that a multi-YEAR range on a SCOPED table could still pass
+1,000. Every screen reading those defaults to a month.
+
+A first draft of the checker reported a line inside its own helper's doc
+comment. **A scanner that reads comments as code will eventually report the
+sentence somebody wrote to explain the rule** — it strips comments now,
+preserving offsets so line numbers stay right.
+
 ## AdaPOS is the product master
 
 **DECIDED 2026-12-02, by the owner.** AdaPOS's code, name and selling price

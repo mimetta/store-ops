@@ -103,6 +103,7 @@ export default async function CountPage({
   // per-product override against the group policy, so the screen cannot
   // disagree with the database about what is countable.
   const cycle: "daily" | "weekly" = searchParams.cycle === "weekly" ? "weekly" : "daily"
+  // rows: closed — Stock count opens with Warehouse; page before it does
   const { data: policyRows } = await supabase
     .from("product_count_policy")
     .select("product_id")
@@ -113,6 +114,7 @@ export default async function CountPage({
   // A left join, not an inner one: a product with no stock_levels row yet is
   // still on the shelf to be counted, and showing it is how a count discovers
   // stock the system does not know about.
+  // rows: closed — Stock count opens with Warehouse; page before it does
   const { data: levels } = await supabase
     .from("stock_levels")
     .select("product_id, quantity, products!inner(id, sku, name, unit, group_code, active)")
@@ -162,6 +164,7 @@ export default async function CountPage({
       .maybeSingle()
     submittedAt = (head as { submitted_at: string | null } | null)?.submitted_at ?? null
 
+    // rows: closed — Stock count opens with Warehouse; page before it does
     const { data: rows } = await supabase
       .from("stock_count_lines")
       .select("product_id, counted_qty, skipped, skip_reason, counted_at")

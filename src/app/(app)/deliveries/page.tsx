@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { readAll } from "@/lib/supabase/read-all"
 import { can } from "@/lib/permissions"
 import { bangkokToday, addDaysISO } from "@/lib/day"
 import type { Profile } from "@/types/database"
@@ -81,9 +82,11 @@ export default async function DeliveriesPage() {
     .eq("warehouses.in_scope", true)
     .order("name")
 
-  const [{ data: productRows }, { data: deliveryRows }] = await Promise.all([
-    supabase.from("products")
-      .select("id, sku, name, unit").eq("active", true).eq("type", "fg").order("name"),
+  const [productRows, { data: deliveryRows }] = await Promise.all([
+    // rows: paged — every finished good, for the picker.
+    readAll((from, to) => supabase.from("products")
+      .select("id, sku, name, unit").eq("active", true).eq("type", "fg")
+      .order("name").range(from, to)),
     supabase.from("deliveries")
       // delivery_photos(count) rather than a second query: a manager's list
       // of 14 days is one round trip either way, and a count is all the

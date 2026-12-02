@@ -63,6 +63,7 @@ export default async function AdjustmentsPage() {
   // The count line behind each adjustment — both counts, and how the counter
   // answered. Fetched separately because the queue is keyed by adjustment.
   const lineIds = raws.map((r) => r.count_line_id).filter(Boolean) as string[]
+  // rows: closed — Adjustments opens with Warehouse; page before it does
   const { data: lineRows } = lineIds.length
     ? await supabase
         .from("stock_count_line_chain")

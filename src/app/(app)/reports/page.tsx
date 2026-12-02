@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { readAll } from "@/lib/supabase/read-all"
 import { can, branchScope } from "@/lib/permissions"
 import { bangkokToday, addDaysISO } from "@/lib/day"
 import { movementKind, type ReportTab, type InventoryRow, type MovementRow, type WarehouseRow, type LowStockRow } from "@/lib/reports"
@@ -73,13 +74,17 @@ export default async function ReportsPage({
   let reorderTotal = 0
 
   if (tab === "inventory" || tab === "low") {
-    let q = supabase
-      .from("stock_levels")
-      .select(`product_id, warehouse_id, quantity,
-               products!inner(sku, name, unit, type, cost_price, active),
-               warehouses(wh_code, name, branches(name))`)
-    if (branchId) q = q.eq("branch_id", branchId)
-    const { data } = await q
+    // rows: paged — stock_levels is products x warehouses, so it grows by
+    // the shop count every time the product master does.
+    const data = await readAll((from, to) => {
+      let q = supabase
+        .from("stock_levels")
+        .select(`product_id, warehouse_id, quantity,
+                 products!inner(sku, name, unit, type, cost_price, active),
+                 warehouses(wh_code, name, branches(name))`)
+      if (branchId) q = q.eq("branch_id", branchId)
+      return q.order("product_id").range(from, to)
+    })
 
     type R = {
       product_id: string; warehouse_id: string; quantity: number
@@ -95,6 +100,7 @@ export default async function ReportsPage({
     // is NOT a fallback: it holds a column default of 20 for every product, and
     // falling back to it is exactly how "fewer than 20 units" came to be
     // presented as a reorder list.
+    // rows: closed — Stock movement and Inventory open with Warehouse; page before they do
     const { data: pts } = await supabase
       .from("product_reorder_points")
       .select("product_id, warehouse_id, reorder_point")
@@ -126,6 +132,7 @@ export default async function ReportsPage({
     // Straight from the view, which only contains products that HAVE a reorder
     // point. Filtering the inventory list here would quietly reintroduce the
     // default for anything still blank.
+    // rows: closed — Stock movement and Inventory open with Warehouse; page before they do
     const q = supabase
       .from("stock_below_reorder_point")
       .select("sku, product_name, shop, unit, count_frequency, on_hand, reorder_point, short_by, warehouse_id")
@@ -142,6 +149,7 @@ export default async function ReportsPage({
       reorderPoint: Number(r.reorder_point), shortBy: Number(r.short_by),
     }))
 
+    // rows: closed — Stock movement and Inventory open with Warehouse; page before they do
     const { data: pts } = await supabase
       .from("product_reorder_points").select("reorder_point")
     const all = (pts ?? []) as { reorder_point: number | null }[]
@@ -150,6 +158,7 @@ export default async function ReportsPage({
   }
 
   if (tab === "movement") {
+    // rows: closed — Stock movement and Inventory open with Warehouse; page before they do
     let q = supabase
       .from("stock_movements")
       .select(`created_at, movement_type, quantity, reference, notes, sales_bill_id,

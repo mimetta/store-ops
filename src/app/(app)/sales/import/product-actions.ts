@@ -84,6 +84,7 @@ export async function addProductsFromCodes(
   }
 
   const skus = clean.map((r) => r.sku)
+  // rows: paged — chunked by readByKeys above; this is the read-back of what was just written
   const { data: existingRows } = await supabase
     .from("products").select("sku").in("sku", skus)
   const existing = new Set(((existingRows ?? []) as { sku: string }[]).map((r) => r.sku))
@@ -125,6 +126,7 @@ export async function addProductsFromCodes(
   if (error) return { ok: false, error: error.message }
 
   // Read back. RLS refuses by filtering, not by erroring.
+  // rows: paged — chunked by readByKeys above; this is the read-back of what was just written
   const { data: after } = await supabase
     .from("products").select("sku").in("sku", toAdd.map((r) => r.sku))
   const got = ((after ?? []) as { sku: string }[]).map((r) => r.sku)

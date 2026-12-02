@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { readAll } from "@/lib/supabase/read-all"
 import { findUnitProblems, unitProblemMessage } from "@/lib/product-import"
 import { SHOP_STORE_TYPES, ALL_STORE_TYPES, STORE_TYPE_LABELS, type StoreType } from "@/lib/branches"
 import { useProfile } from "@/lib/hooks"
@@ -328,12 +329,16 @@ function ProductsTab({ type, title, toast, profileId }: { type: "fg" | "consumab
 
   const load = useCallback(async () => {
     setLoading(true)
-    const [prodRes, suppRes, unitRes] = await Promise.all([
-      supabase.from("products").select("*").eq("type", type).order("name"),
+    // rows: paged — the product master is 735 and the AdaPOS loader is
+    // about to push it past 1,000, where PostgREST would quietly return
+    // the first thousand and the list would just... stop.
+    const [prodRows, suppRes, unitRes] = await Promise.all([
+      readAll<Product>((from, to) =>
+        supabase.from("products").select("*").eq("type", type).order("name").range(from, to)),
       supabase.from("suppliers").select("id, name").eq("active", true).order("name"),
       supabase.from("product_units").select("code, label").eq("active", true).order("sort_order"),
     ])
-    setProducts((prodRes.data ?? []) as Product[])
+    setProducts(prodRows)
     setSuppliers((suppRes.data ?? []) as Supplier[])
     setUnits((unitRes.data ?? []) as { code: string; label: string }[])
     setLoading(false)
@@ -618,12 +623,16 @@ function StockLevelsTab({ toast }: { toast: (t: "ok" | "err", m: string) => void
   useEffect(() => {
     Promise.all([
       supabase.from("branches").select("*").eq("active", true).in("store_type", SHOP_STORE_TYPES).order("name"),
-      supabase.from("products").select("*").eq("active", true).order("name"),
-      supabase.from("stock_levels").select("product_id, branch_id, quantity, minimum_override"),
-    ]).then(([b, p, s]) => {
+      // rows: paged — products, and stock_levels is products x warehouses,
+      // which is the larger of the two by a factor of the shop count.
+      readAll<Product>((from, to) =>
+        supabase.from("products").select("*").eq("active", true).order("name").range(from, to)),
+      readAll<{ product_id: string; branch_id: string; quantity: number; minimum_override: number | null }>(
+        (from, to) => supabase.from("stock_levels")
+          .select("product_id, branch_id, quantity, minimum_override")
+          .order("product_id").range(from, to)),
+    ]).then(([b, productList, stockList]) => {
       const branchList = (b.data ?? []) as RetailBranch[]
-      const productList = (p.data ?? []) as Product[]
-      const stockList = s.data ?? []
       setBranches(branchList)
       setProducts(productList)
       const g: Record<string, Record<string, CellValue>> = {}

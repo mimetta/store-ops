@@ -55,6 +55,7 @@ export default async function ReceivingPage() {
 
   // RLS scopes these to the branches this person can see, so no branch filter
   // is applied here — doing it twice is how the two rules drift apart.
+  // rows: bounded — the open deliveries queue, cleared as they are received
   const { data: open } = await supabase
     .from("deliveries")
     .select("id, reference, delivery_date, slot, status, branches(name), delivery_lines(count)")

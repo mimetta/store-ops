@@ -62,12 +62,14 @@ export async function submitCount(input: {
 
   // Which products this cycle covers, resolved from the database rather than
   // sent by the client, so the screen cannot disagree about what is countable.
+  // rows: closed — Stock count opens with Warehouse; page before it does
   const { data: policyRows } = await supabase
     .from("product_count_policy")
     .select("product_id")
     .eq("count_frequency", input.cycle)
   const cycleIds = new Set((policyRows ?? []).map((r) => r.product_id))
 
+  // rows: closed — Stock count opens with Warehouse; page before it does
   const { data: inScope, error: scopeErr } = await supabase
     .from("stock_levels")
     .select("product_id, quantity, products!inner(active)")
@@ -111,6 +113,7 @@ export async function submitCount(input: {
     return { ok: false, error: openErr?.message ?? "Could not open today's count." }
   }
 
+  // rows: closed — Stock count opens with Warehouse; page before it does
   const { data: existingRows, error: existErr } = await supabase
     .from("stock_count_lines")
     .select("id, product_id, counted_qty")
@@ -186,6 +189,7 @@ export async function submitCount(input: {
 
   // What is still outstanding across this cycle, read back rather than
   // inferred: another KA may have counted some of it while this one was busy.
+  // rows: closed — Stock count opens with Warehouse; page before it does
   const { data: after } = await supabase
     .from("stock_count_lines")
     .select("product_id, counted_qty, skipped")

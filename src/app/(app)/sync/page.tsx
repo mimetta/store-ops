@@ -49,6 +49,7 @@ export default async function SyncPage() {
 
   const [{ data: runRows }, { data: rejectRows }, { data: productStats }] =
     await Promise.all([
+      // rows: bounded — the AccCloud sync is closed and writes no more runs
       supabase.from("erp_sync_runs")
         .select(`id, endpoint, status, rows_fetched, rows_applied, rows_skipped,
                  page_count, started_at, finished_at, error_code, error_message,
@@ -63,6 +64,7 @@ export default async function SyncPage() {
         .not("reject_reason", "is", null)
         .order("created_at", { ascending: false })
         .limit(200),
+      // rows: closed — the AccCloud sync is shut for good; nothing writes these rows
       supabase.from("products")
         .select("source, last_synced_at")
         .eq("active", true),

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { readAll } from "@/lib/supabase/read-all"
 import { branchScope } from "@/lib/permissions"
 import { bangkokToday, addDaysISO } from "@/lib/day"
 import type { Profile } from "@/types/database"
@@ -149,12 +150,16 @@ export default async function DashboardPage({
     .sort((a, b) => b.sales - a.sales || b.units - a.units)
 
   // ── products ─────────────────────────────────────────────────────────────
-  const { data: productRows } = await supabase
+  // rows: paged — one row per shop per product per day, which passes
+  // 1,000 inside a fortnight at two shops.
+  const productRows = await readAll((from, to) => supabase
     .from("branch_product_units")
     .select("branch_id, product_id, sku, product_name, unit, units")
     .gte("metric_date", win.from)
     .lte("metric_date", win.to)
     .in("branch_id", branchFilter.length ? branchFilter : ["00000000-0000-0000-0000-000000000000"])
+    .order("product_id")
+    .range(from, to))
 
   type PRow = {
     branch_id: string; product_id: string | null; sku: string | null

@@ -51,6 +51,7 @@ export async function switchOffNotInAdapos(ids: string[]): Promise<SwitchOffResu
   // 90 days of bills actually imported to have been absent from. One
   // definition, in the database, so a stale page cannot beat it and this
   // action cannot drift from the screen.
+  // rows: bounded — only the ids the person ticked, re-read before writing
   const { data: offerable, error: readErr } = await sb
     .from("products_to_review")
     .select("id")
