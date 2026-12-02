@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { readAll } from "@/lib/supabase/read-all"
+import { parseCsvRows } from "@/lib/csv"
 import { findUnitProblems, unitProblemMessage } from "@/lib/product-import"
 import { SHOP_STORE_TYPES, ALL_STORE_TYPES, STORE_TYPE_LABELS, type StoreType } from "@/lib/branches"
 import { useProfile } from "@/lib/hooks"
@@ -415,12 +416,11 @@ function ProductsTab({ type, title, toast, profileId }: { type: "fg" | "consumab
     const file = e.target.files?.[0]
     if (!file) return
     const text = await file.text()
-    const lines = text.trim().split("\n")
-    const headers = lines[0].split(",").map((h) => h.trim().toLowerCase())
-    const rows = lines.slice(1).map((line) => {
-      const vals = line.split(",")
-      return Object.fromEntries(headers.map((h, i) => [h, vals[i]?.trim() ?? ""]))
-    })
+    // A REAL CSV parse, not `split(",")`. AdaPOS's own names contain
+    // commas — "Studio set 2 (pine forest,serene tea)" — and splitting on
+    // them shifted every column after the name by one, put "Product Set"
+    // in the unit column, and had the whole file refused. See src/lib/csv.ts.
+    const rows = parseCsvRows(text)
     // ── units are validated BEFORE anything is written ────────────────────
     //
     // The foreign key added by 062 would reject a bad unit anyway, but it
@@ -454,8 +454,20 @@ function ProductsTab({ type, title, toast, profileId }: { type: "fg" | "consumab
       reorder_threshold: (r.minimum || r.threshold || r.reorder_threshold)?.trim()
         ? parseInt(r.minimum || r.threshold || r.reorder_threshold)
         : null,
-      cost_price: r.cost_price ? parseFloat(r.cost_price) : null,
-      selling_price: r.selling_price ? parseFloat(r.selling_price) : null,
+      // `.trim()` first, as `reorder_threshold` above already does. A cell
+      // holding only spaces is truthy, and `parseFloat("  ")` is NaN —
+      // which survives as far as JSON, where it becomes null by accident
+      // rather than by decision. Same guard, same answer, on purpose.
+      //
+      // NOTE, and it is a decision still open: "0.00" is truthy and stores
+      // as 0, while an empty cell stores as NULL. AdaPOS writes 0.00 where
+      // it has no price, and `products_without_selling_price` and
+      // `selling_prices_outstanding` both filter on `selling_price IS
+      // NULL` — so an imported 0.00 drops OFF the list of products needing
+      // a price while still having none. That is the "looks answered"
+      // defect 015 and 060 were about. Left as-is pending the owner's word.
+      cost_price: r.cost_price?.trim() ? parseFloat(r.cost_price) : null,
+      selling_price: r.selling_price?.trim() ? parseFloat(r.selling_price) : null,
       supplier: r.supplier || null, type,
     }))
     if (!upserts.length) { toast("err", "No valid rows found. Check CSV headers."); return }
@@ -732,13 +744,13 @@ function StockLevelsTab({ toast }: { toast: (t: "ok" | "err", m: string) => void
     const reader = new FileReader()
     reader.onload = (ev) => {
       const text = (ev.target?.result as string) ?? ""
-      const lines = text.trim().split("\n").filter((l) => l.trim())
-      if (lines.length < 2) { toast("err", "CSV must have a header row and at least one data row."); return }
-      const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/[^a-z_]/g, ""))
-      const rows: CsvRow[] = lines.slice(1).map((line) => {
-        const vals = line.split(",").map((v) => v.trim().replace(/^"|"$/g, ""))
-        const obj: Record<string, string> = {}
-        headers.forEach((h, i) => { obj[h] = vals[i] ?? "" })
+      // Same real parse as the product import. This reader had the same
+      // bug: it split on commas and then stripped surrounding quotes,
+      // which handles a quoted field with no comma in it and nothing else
+      // — a branch or product name containing one still broke the row.
+      const parsed = parseCsvRows(text, (h) => h.trim().toLowerCase().replace(/[^a-z_]/g, ""))
+      if (parsed.length < 1) { toast("err", "CSV must have a header row and at least one data row."); return }
+      const rows: CsvRow[] = parsed.map((obj) => {
         const sku = obj.sku ?? ""
         const branchName = obj.branch_name ?? obj.branch ?? ""
         const qty = obj.qty ?? obj.quantity ?? ""

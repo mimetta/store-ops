@@ -8,18 +8,20 @@
  * the refusal itself.
  */
 import { findUnitProblems, unitProblemMessage, type CsvRow } from "../src/lib/product-import"
+import { parseCsv, parseCsvRows, csvCell, csvLine } from "../src/lib/csv"
 
 const CODES = ["PCS", "SET", "BOX", "PACK", "KG", "GRAM", "UNIT", "CENTIMETER", "SQM"]
 
-/** The screen's own parse, so the line numbers are the ones a person sees. */
-function parse(csv: string): CsvRow[] {
-  const lines = csv.trim().split("\n")
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase())
-  return lines.slice(1).map((line) => {
-    const vals = line.split(",")
-    return Object.fromEntries(headers.map((h, i) => [h, vals[i]?.trim() ?? ""]))
-  })
-}
+/**
+ * The screen's own parse — THE SAME FUNCTION, imported.
+ *
+ * This file used to carry its own copy of the parser, and that is why it
+ * never caught the comma bug: the copy split on commas exactly as the
+ * screen did, so a file that broke on the screen broke identically here
+ * and the assertions still passed. A test that restates the code it tests
+ * agrees with whichever of the two is wrong.
+ */
+const parse = (csv: string): CsvRow[] => parseCsvRows(csv) as CsvRow[]
 
 let failed = 0
 const check = (ok: boolean, label: string, detail = "") => {
@@ -72,6 +74,91 @@ check((manyMsg.match(/line \d+/g) ?? []).length === 5, "five are named by line")
 // ── case matters: the vocabulary is upper-case codes ──────────────────────
 check(findUnitProblems(parse("sku,name,unit\nA,B,pcs"), CODES).length === 1,
       "lower-case 'pcs' is refused", "the codes are PCS, SET, BOX…")
+
+
+
+// ── AdaPOS's own names, which contain commas ──────────────────────────────
+//
+// The real file that was refused. "Studio set 2 (pine forest,serene tea)"
+// gained a field under `split(",")`, every column after the name shifted
+// by one, "Product Set" landed in `unit`, and the unit check rejected the
+// whole import. The data was fine; the parser was not.
+console.log("\n── a product name containing a comma ──")
+{
+  const csv = [
+    "sku,name,unit,selling_price",
+    'FG-SET-STU2,"Studio set 2 (pine forest,serene tea)",SET,2500.00',
+    'FG-SET-STU3,"Studio set 3 (white tea retreats,neroli garden)",SET,2500.00',
+  ].join("\n")
+  const rows = parse(csv)
+
+  check(rows.length === 2, "both rows survive", `${rows.length} rows`)
+  check(rows[0].name === "Studio set 2 (pine forest,serene tea)",
+    "the comma stays INSIDE the name", rows[0].name)
+  check(rows[1].name === "Studio set 3 (white tea retreats,neroli garden)",
+    "…and on the second one too", rows[1].name)
+  // The column that actually broke. "Product Set" landing here is what the
+  // unit check reported, which sent somebody looking at their data.
+  check(rows[0].unit === "SET", "the unit column is not shifted", rows[0].unit)
+  check(rows[1].selling_price === "2500.00",
+    "…and neither is the price", rows[1].selling_price)
+
+  const problems = findUnitProblems(rows, CODES)
+  check(problems.length === 0,
+    "so the file is ACCEPTED, where it used to be refused entirely",
+    problems.length ? unitProblemMessage(problems, CODES) : "no unit problems")
+}
+
+// ── the rest of RFC 4180, because half a parser is its own trap ───────────
+console.log("\n── quotes, newlines and blanks ──")
+{
+  const rows = parseCsv('a,b\n"he said ""hi""",2')
+  check(rows[1][0] === 'he said "hi"', "a doubled quote is one literal quote", rows[1][0])
+
+  const multi = parseCsv('sku,name\nX,"two\nlines"')
+  check(multi.length === 2, "a NEWLINE inside quotes does not split the row",
+    `${multi.length} rows`)
+  check(multi[1][1] === "two\nlines", "…and is kept", JSON.stringify(multi[1][1]))
+
+  const bom = parseCsvRows("\ufeffsku,name\nX,Thing")
+  check(bom[0].sku === "X",
+    "a spreadsheet's BOM does not become part of the first header",
+    JSON.stringify(Object.keys(bom[0])))
+
+  const crlf = parseCsv("a,b\r\n1,2\r\n")
+  check(crlf.length === 2 && crlf[1][1] === "2",
+    "CRLF line endings read the same as LF", `${crlf.length} rows`)
+
+  const empty = parseCsv('a,b\n"",2')
+  check(empty[1][0] === "", "an empty quoted field is empty, not a quote mark",
+    JSON.stringify(empty[1][0]))
+
+  const trailing = parseCsv("a,b\n1,2\n")
+  check(trailing.length === 2, "a trailing newline makes no phantom row",
+    `${trailing.length} rows`)
+}
+
+// ── writing a CSV, which is the same bug facing the other way ────────────
+console.log("\n── the export quotes what it must ──")
+{
+  check(csvCell("Ink") === "Ink", "a plain value is not quoted", csvCell("Ink"))
+  check(csvCell("Studio set 2 (pine forest,serene tea)")
+      === '"Studio set 2 (pine forest,serene tea)"',
+    "a value with a comma IS quoted", csvCell("Studio set 2 (pine forest,serene tea)"))
+  check(csvCell('he said "hi"') === '"he said ""hi"""',
+    "a quote is doubled", csvCell('he said "hi"'))
+  check(csvCell(null) === "" && csvCell(undefined) === "",
+    "null and undefined are empty, not the word null")
+
+  // Round trip: what the export writes, the import reads back unchanged.
+  // Two halves of one format, and this is the assertion that keeps them
+  // honest about each other.
+  const name = "Studio set 3 (white tea retreats,neroli garden)"
+  const line = csvLine(["FG-SET-STU3", name, "SET"])
+  const back = parseCsv(`sku,name,unit\n${line}`)
+  check(back[1][1] === name, "what the export writes, the import reads back",
+    back[1][1])
+}
 
 console.log(`\n${failed ? `${failed} FAILED` : "all passed"}`)
 process.exit(failed ? 1 : 0)

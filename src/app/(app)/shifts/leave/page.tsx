@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
+import { csvLine } from "@/lib/csv"
 import { createClient } from "@/lib/supabase/client"
 import { SHOP_STORE_TYPES } from "@/lib/branches"
 import { useProfile } from "@/lib/hooks"
@@ -272,9 +273,15 @@ export default function LeavePage() {
       const displayName = r.staff.nickname ?? r.staff.full_name ?? r.staff.id
       const totalLeave = r.annualUsed + r.sickUsed + r.personalUsed + r.otherUsed
       const totalScheduled = r.workDays + r.offDays
-      return [displayName, r.staff.portal_role ?? "", branchName, r.workDays, r.offDays, r.annualUsed, r.sickUsed, r.personalUsed, r.otherUsed, totalLeave, totalScheduled].join(",")
+      // csvLine, not join(",") — a nickname or a branch name containing a
+      // comma would otherwise shift every column after it in whatever the
+      // recipient opens this with. Nothing errors; the file is just wrong,
+      // in somebody else's hands. Same family as the import bug.
+      return csvLine([displayName, r.staff.portal_role ?? "", branchName,
+        r.workDays, r.offDays, r.annualUsed, r.sickUsed, r.personalUsed,
+        r.otherUsed, totalLeave, totalScheduled])
     })
-    const csv = [header.join(","), ...csvRows].join("\n")
+    const csv = [csvLine(header), ...csvRows].join("\n")
     const blob = new Blob([csv], { type: "text/csv" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
