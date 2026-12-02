@@ -42,6 +42,9 @@ const TABS: { key: Tab; label: string }[] = [
 
 // ── Branch tab ────────────────────────────────────────────────────────────────
 
+// store-type: a DEFAULT for a new shop's form, not a branch — the person
+// picks the real one before saving, and 111 made the shop GROUP decide it
+// anyway, so whatever is sent here is overruled by the trigger.
 const EMPTY_BRANCH = { name: "", location: "", active: true, store_type: "own_store" as StoreType }
 
 function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void }) {
@@ -63,6 +66,8 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
   useEffect(() => { load() }, [load])
 
   function openAdd() { setEditing(null); setForm(EMPTY_BRANCH); setDrawerOpen(true) }
+  // store-type: a fallback for a row with none — an office, or a shop
+  // added before 008. Not a branch on the value; the group decides it.
   function openEdit(b: RetailBranch) { setEditing(b); setForm({ name: b.name, location: b.location ?? "", active: b.active, store_type: (b.store_type ?? "own_store") as StoreType }); setDrawerOpen(true) }
 
   async function handleSave(e: React.FormEvent) {

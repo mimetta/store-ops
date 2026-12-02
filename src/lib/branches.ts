@@ -15,9 +15,15 @@
  * address; ask.
  */
 
+// store-type: the three that ARE shops. `office` is the one deliberately
+// left out — it has no sales, no traffic and no goal, and 008's goal
+// trigger refuses one. Importing this constant is how a caller stays
+// exhaustive: a fourth shop type added here reaches every one of them.
 export const SHOP_STORE_TYPES = ["own_store", "consignment", "popup"] as const
 export type ShopStoreType = (typeof SHOP_STORE_TYPES)[number]
 
+// store-type: all four, built from the three above plus the one that is
+// not a shop. This file is where the vocabulary lives.
 export const ALL_STORE_TYPES = [...SHOP_STORE_TYPES, "office"] as const
 export type StoreType = (typeof ALL_STORE_TYPES)[number]
 

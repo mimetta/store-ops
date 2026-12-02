@@ -65,6 +65,10 @@ export default async function SalesImportPage() {
   const mine = (mineRows ?? []) as { branch_id: string; is_home: boolean }[]
   const myIds = new Set(mine.map((m) => m.branch_id))
 
+  // store-type: NEGATED, so own_store, consignment, popup and anything
+  // added later are all included. An office cannot import a sales file.
+  // Whether a shop actually HAS a file is `posExport` below, which is a
+  // different question from what kind of shop it is.
   const branches: ImportBranch[] = ((branchRows ?? []) as BRow[])
     .filter((b) => b.store_type !== "office")
     .filter((b) => seesAll || myIds.size === 0 || myIds.has(b.id))

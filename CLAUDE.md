@@ -2166,6 +2166,56 @@ and the only one with its own handling rule:
 - Overtime stores the **multiplier that was applied**, not a rule to re-derive
   it. A rule change must not silently rewrite last month's approved overtime.
 
+## A pop-up earns commission exactly like a consignment shop
+
+**DECIDED 2026-12-02, by the owner**, after it was measured rather than
+reasoned about. `npm run probe:popup-commission` seeds a day of takings at
+a pop-up and at a consignment shop, reads `commission_inputs` back, and
+removes both. Given the same ฿12,345.67 and the same ฿100,000 goal:
+
+| | pop-up | consignment |
+|---|---|---|
+| revenue | ฿12,345.67 | ฿12,345.67 |
+| source | `keyed` | `keyed` |
+| achievement / tier | 12.35% / 0.5 | 12.35% / 0.5 |
+| **pool** | **฿61.73** | **฿61.73** |
+
+Three things make that the answer rather than a coincidence:
+`commission_inputs` filters `store_type <> 'office'`, so `popup` passes; a
+pop-up has no POS code so it takes the keyed-money branch; and
+**`reject_goal_for_non_shop_branch` explicitly permits `popup`**, so a
+pop-up can carry a goal and therefore earn a pool. That trigger is where
+the answer could have been "nothing".
+
+The probe's first run compared pools and got `none vs none` — two nulls
+agreeing, the vacuous comparison this project keeps catching. A pool needs
+a goal, so it sets one and removes it afterwards.
+
+### `npm run check:store-type`
+
+`store_type` has four live values now, and a new
+`case when store_type = 'consignment'` would **silently drop pop-ups** into
+the else. So any cluster of store_type values must name all four, or carry
+a `store-type:` marker saying which it omits and why.
+
+**It keys on the VALUES, not the column name.** The first draft looked for
+`store_type` nearby and missed the likeliest form of the bug entirely:
+
+    const bonusFor = (t: string) => t === "consignment" ? 0.5 : 1.0
+
+never mentions the column, and that is exactly how somebody would write it.
+Proved to fire on that line.
+
+In SQL it reads only function and view BODIES: a preflight asserting "Song
+Wat is still own_store" names one value on purpose and decides nothing —
+requiring markers there produced twenty-three of them in two migrations and
+buried the two that mattered.
+
+Migrations below 100 are history and not inventoried. The live surface was
+audited once against the catalogue instead — five functions and views read
+`store_type`, all five correct — and `probe:popup-commission` re-lists them
+from the database, which is the only truthful way to ask.
+
 ## Zero is not a price
 
 **DECIDED 2026-12-02, by the owner.** `0.00` read from a file is NOT SET

@@ -84,10 +84,15 @@ export default async function DashboardPage({
       : "month"
   const win = resolvePeriod(period, today, searchParams.from, searchParams.to)
 
+  // store-type: every SHOP — own_store, consignment and popup. `office`
+  // is the only one left out, and deliberately: an office has no sales,
+  // no traffic and no goal, so it would be a column of dashes.
   const { data: branchRows } = await supabase
     .from("branches")
     .select("id, name, store_type")
     .eq("active", true)
+    // store-type: the same three SHOPS as above, same reason — an office
+    // has nothing to put on this screen.
     .in("store_type", ["own_store", "consignment", "popup"])
     .order("name")
   const branches = ((branchRows ?? []) as { id: string; name: string; store_type: string }[])
