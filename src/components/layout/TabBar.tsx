@@ -47,7 +47,7 @@ interface Tab {
 const PRIMARY: Tab[] = [
   // Left UNGATED, as Home always was: /dashboard has no capability check of
   // its own, and RLS scopes every figure on it to the branches you may see.
-  { label: "Overview", href: "/dashboard", d: "M3 13h8V3H3zM13 21h8V11h-8zM13 7h8V3h-8zM3 21h8v-4H3z" },
+  { label: "Overview", href: "/overview", d: "M3 13h8V3H3zM13 21h8V11h-8zM13 7h8V3h-8zM3 21h8v-4H3z" },
   // Was "End of day", pointing at the combined form. That form is now the
   // UNITS entry for a branch with no POS, and the phone bar was the one
   // place still carrying the old name — which is why "End of day" appeared

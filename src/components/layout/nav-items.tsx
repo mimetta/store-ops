@@ -111,7 +111,7 @@ const HISTORY_ICON    = "M1 4v6h6 M23 20v-6h-6 M20.49 9A9 9 0 005.64 5.64L1 10m2
  * scopes every figure on it to the branches you may see.
  */
 const OVERVIEW_ITEMS: NavItem[] = [
-  { label: "Overview", href: "/dashboard", icon: <Icon d={DASH_ICON} /> },
+  { label: "Overview", href: "/overview", icon: <Icon d={DASH_ICON} /> },
 ]
 
 /**

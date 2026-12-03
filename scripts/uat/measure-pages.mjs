@@ -41,7 +41,7 @@ const { data: s } = await sb.auth.getSession()
 const cookie = `sb-${ref}-auth-token=base64-${Buffer.from(JSON.stringify(s.session)).toString("base64")}`
 
 const PAGES = [
-  "/dashboard", "/traffic", "/records/countries", "/pos-money",
+  "/overview", "/traffic", "/records/countries", "/pos-money",
   "/records/sales", "/records/products", "/sales/import", "/deliveries",
   "/feedback", "/shifts?view=month",
 ]

@@ -71,7 +71,7 @@ for (const { prefix } of CLOSED_SECTIONS) {
 }
 
 console.log("\n── open: stage one must still work ──")
-for (const p of ["/dashboard", "/daily", "/deliveries", "/feedback", "/shifts"]) {
+for (const p of ["/overview", "/daily", "/deliveries", "/feedback", "/shifts"]) {
   const r = await get(p)
   const ok = r.status === 200 && !r.body.includes('data-closed-page="true"')
   check(ok, `${p} still opens`, ok ? "" : `HTTP ${r.status}`)
@@ -92,7 +92,7 @@ check(!r.body.includes('data-closed-page="true"'),
 // which is how the tab bar went on saying "End of day" for weeks.
 console.log("\n── a closed item reads as closed ──")
 {
-  const page = await get("/dashboard")
+  const page = await get("/overview")
   // The sidebar only. The More sheet is not in the DOM until it is opened,
   // so a fetch cannot see it — that half was proved in a real browser.
   const rows = [...page.body.matchAll(

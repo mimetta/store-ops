@@ -39,7 +39,7 @@ export default function SectionClosed({ title, reason }: {
           switched off for this stage of the rollout, not removed.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Link href="/dashboard" className="btn-secondary">Overview</Link>
+          <Link href="/overview" className="btn-secondary">Overview</Link>
           <Link href="/deliveries" className="btn-primary">Delivery schedule</Link>
         </div>
       </div>

@@ -24,5 +24,5 @@ import { redirect } from "next/navigation"
  * bookmarks, and a 404 teaches nothing.
  */
 export default function HomeRedirect() {
-  redirect("/dashboard")
+  redirect("/overview")
 }

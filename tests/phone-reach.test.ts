@@ -148,7 +148,7 @@ check(!can(ka, "calendar.manage"), "…and still cannot edit it")
 // below with a reason. A new screen fails this test until one or the other
 // is true, which is the point.
 const UNLISTED: Record<string, string> = {
-  "/": "redirects to /dashboard",
+  "/": "redirects to /overview",
   // B3: the combined end-of-day form. Its last card — units at a branch with
   // no POS — moved onto Sales by product, and the route stayed as a redirect
   // because this URL has been in the nav, a tab bar, a dashboard link and
@@ -166,7 +166,11 @@ const UNLISTED: Record<string, string> = {
   // Removed from the menu AND closed (lib/closed-sections.ts). The product
   // master is frozen until it reopens — a decision, not an oversight.
   "/sync": "AccCloud sync: removed from the menu and closed",
-  "/dashboard": "in the phone bar, and ungated — RLS scopes every figure",
+  // `/dashboard` was its old address and is now a redirect stub, so it is
+  // declared here too — a stub is a screen under (app) and phone-reach
+  // requires every one to be accounted for.
+  "/overview": "in the phone bar, and ungated — RLS scopes every figure",
+  "/dashboard": "redirect stub → /overview, its old address",
   "/schedule": "redirect stub → /shifts",
   "/consumables": "redirect stub → /stock?type=consumable",
   "/sales": "redirect stub → /daily",

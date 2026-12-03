@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { Profile } from "@/types/database"
 import { canAny } from "@/lib/permissions"
-import { SECTIONS, Icon, HOME_ICON, LOCK_ICON, ClosedTag, type NavItem } from "./nav-items"
+import { SECTIONS, Icon, LOCK_ICON, ClosedTag, type NavItem } from "./nav-items"
 import { useCollapsedSections } from "./nav-collapse"
 
 interface SidebarProps {
@@ -66,10 +66,14 @@ export default function Sidebar({ profile, build }: SidebarProps) {
   return (
     <aside className="hidden lg:flex w-[218px] shrink-0 bg-white border-r border-sand flex-col h-full overflow-y-auto">
       <nav className="flex-1 px-3 py-4 space-y-0.5">
-        <Link href="/" className={checkActive("/") ? "sidebar-link-active" : "sidebar-link"}>
-          <Icon d={HOME_ICON} />
-          <span className="flex-1">Dashboard</span>
-        </Link>
+        {/* The hardcoded "Dashboard" link that used to sit here is GONE.
+            It pointed at `/`, which redirects to the Overview page — so
+            the sidebar offered two entries, under two different names,
+            for one screen. It was never even highlighted, because `/` is
+            never the active path after the redirect.
+
+            Overview is in SECTIONS below, where every other entry lives
+            and where check:nav can see it. */}
 
         {/* A section disappears entirely when the role holds none of its
             capabilities — no empty headings, no links that lead to a

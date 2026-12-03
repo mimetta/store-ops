@@ -206,7 +206,7 @@ export default function DashboardClient({
     <div className="p-4 md:p-6 max-w-5xl mx-auto">
       {/* ── pagebar ──────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 mb-4 flex-wrap">
-        <h1 className="text-[22px] font-medium mr-auto">Dashboard</h1>
+        <h1 className="text-[22px] font-medium mr-auto">Overview</h1>
 
         <div className="flex items-center gap-1 rounded-full border border-sand bg-white p-0.5">
           {(["day", "week", "month"] as const).map((p) => (
