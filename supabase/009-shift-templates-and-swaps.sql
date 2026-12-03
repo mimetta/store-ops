@@ -88,11 +88,17 @@ end
 $g009_shift_templates$;
 -- Everyone reads: a template is a label on a roster everyone can see.
 
+-- 115 added can_access_branch: a supervisor holds shifts.manage (091),
+-- and without it they reach every shop's. Carried here so re-applying
+-- this file cannot reopen it.
+-- A NULL branch is a company-wide template; can_access_branch answers false
+-- for null unless the caller sees every shop, so those stay with admin,
+-- manager and people — which is what company-wide ought to have meant.
 drop policy if exists "write shift_templates" on shift_templates;
 create policy "write shift_templates" on shift_templates
   for all to authenticated
-  using (public.has_capability('shifts.manage'))
-  with check (public.has_capability('shifts.manage'));
+  using (public.has_capability('shifts.manage') and public.can_access_branch(branch_id))
+  with check (public.has_capability('shifts.manage') and public.can_access_branch(branch_id));
 
 -- Link the roster to templates without breaking what is there.
 alter table work_schedules add column if not exists shift_template_id
@@ -226,18 +232,29 @@ drop policy if exists "raise shift_swap_requests" on shift_swap_requests;
 create policy "raise shift_swap_requests" on shift_swap_requests
   for insert to authenticated with check (requester_id = auth.uid());
 
+-- 115 added can_access_branch: a supervisor holds shifts.manage (091),
+-- and without it they reach every shop's. Carried here so re-applying
+-- this file cannot reopen it.
 drop policy if exists "amend shift_swap_requests" on shift_swap_requests;
 create policy "amend shift_swap_requests" on shift_swap_requests
   for update to authenticated
-  using (requester_id = auth.uid() or public.has_capability('shifts.manage'))
-  with check (requester_id = auth.uid() or public.has_capability('shifts.manage'));
+  using (requester_id = auth.uid()
+         or (public.has_capability('shifts.manage') and public.can_access_branch(branch_id)))
+  with check (requester_id = auth.uid()
+         or (public.has_capability('shifts.manage') and public.can_access_branch(branch_id)));
 
 drop policy if exists "read shift_swap_days" on shift_swap_days;
 create policy "read shift_swap_days" on shift_swap_days
   for select to authenticated
   using (
     counterparty_id = auth.uid()
-    or public.has_capability('shifts.manage')
+    -- 115 added the branch clause. Written as an inline EXISTS to match the
+    -- requester clause just below it — 044 is the file that replaces both
+    -- with SECURITY DEFINER helpers, and it carries the branch clause too.
+    or (public.has_capability('shifts.manage')
+        and exists (select 1 from shift_swap_requests r
+                     where r.id = shift_swap_days.request_id
+                       and public.can_access_branch(r.branch_id)))
     or exists (select 1 from shift_swap_requests r
                where r.id = shift_swap_days.request_id and r.requester_id = auth.uid())
   );
@@ -253,13 +270,21 @@ create policy "answer shift_swap_days" on shift_swap_days
   for update to authenticated
   using (
     counterparty_id = auth.uid()
-    or public.has_capability('shifts.manage')
+    -- 115 added the branch clause; see the note on "read shift_swap_days".
+    or (public.has_capability('shifts.manage')
+        and exists (select 1 from shift_swap_requests r
+                     where r.id = request_id
+                       and public.can_access_branch(r.branch_id)))
     or exists (select 1 from shift_swap_requests r
                where r.id = request_id and r.requester_id = auth.uid())
   )
   with check (
     counterparty_id = auth.uid()
-    or public.has_capability('shifts.manage')
+    -- 115 added the branch clause; see the note on "read shift_swap_days".
+    or (public.has_capability('shifts.manage')
+        and exists (select 1 from shift_swap_requests r
+                     where r.id = request_id
+                       and public.can_access_branch(r.branch_id)))
     or exists (select 1 from shift_swap_requests r
                where r.id = request_id and r.requester_id = auth.uid())
   );

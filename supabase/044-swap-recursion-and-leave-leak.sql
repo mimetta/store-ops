@@ -75,6 +75,31 @@ as $$
      where r.id = p_request and r.requester_id = auth.uid())
 $$;
 
+-- 115 needs the parent's BRANCH from inside a shift_swap_days policy. The
+-- same device and the same reason: a plain subquery there is exactly the
+-- recursion this file exists to remove. Defined here, beside its siblings,
+-- and used by 115 rather than redefined there.
+do $g044_swap_branch_ver$ begin
+  if to_regprocedure('public.check_function_version(text,text)') is not null then
+    perform public.check_function_version('swap_request_branch', '044');
+  end if;
+end $g044_swap_branch_ver$;
+
+create or replace function public.swap_request_branch(p_request uuid)
+returns uuid
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  -- fn-version: 044
+  select branch_id from shift_swap_requests where id = p_request
+$$;
+
+comment on function public.swap_request_branch is
+  'The branch a swap belongs to, read WITHOUT consulting shift_swap_requests '
+  'policies. The same device as is_swap_requester. 044, used by 115.';
+
 comment on function public.is_swap_counterparty is
   'Reads shift_swap_days WITHOUT consulting its policies, so the two swap '
   'tables can refer to each other without recursing. See 044.';
@@ -96,7 +121,11 @@ create policy "read shift_swap_days" on shift_swap_days
   using (
     counterparty_id = auth.uid()
     or public.is_swap_requester(request_id)
-    or public.has_capability('shifts.manage')
+    -- 115 added the branch clause. swap_request_branch is the same device as
+    -- the two helpers above and for the same reason: reaching the parent's
+    -- branch with a plain subquery is exactly the recursion this file removed.
+    or (public.has_capability('shifts.manage')
+        and public.can_access_branch(public.swap_request_branch(request_id)))
   );
 
 drop policy if exists "answer shift_swap_days" on shift_swap_days;
@@ -105,7 +134,11 @@ create policy "answer shift_swap_days" on shift_swap_days
   using (
     counterparty_id = auth.uid()
     or public.is_swap_requester(request_id)
-    or public.has_capability('shifts.manage')
+    -- 115 added the branch clause. swap_request_branch is the same device as
+    -- the two helpers above and for the same reason: reaching the parent's
+    -- branch with a plain subquery is exactly the recursion this file removed.
+    or (public.has_capability('shifts.manage')
+        and public.can_access_branch(public.swap_request_branch(request_id)))
   );
 
 -- 2. One SELECT policy on leave_requests, not two.

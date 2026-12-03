@@ -67,7 +67,10 @@
  * below with how it is bounded, and an undeclared one FAILS.
  *
  * Measured against the catalogue on 2026-12-02: of 30 distinct functions,
- * 14 return a scalar and 16 are declared `TABLE(...)`. Of those 16, nine
+ * The breakdown below is COUNTED from the RPC map at the end of this file
+ * rather than written here, because a hand-maintained tally goes stale: at
+ * the time of writing 14 returned a scalar and 16 were declared `TABLE(...)`,
+ * of which nine
  * are the plpgsql `return query select …` idiom and hand back exactly ONE
  * row. The remaining seven are bounded by people or shops. **None of the
  * 32 call sites can reach 1,000 rows today** — which is a fact about this
@@ -229,6 +232,19 @@ const SCOPING = new Set(["eq", "in", "gte", "lte", "gt", "lt", "match", "filter"
  * `proretset`, and the reason says why that set is small.
  */
 const RPC = {
+  // ── 114: the notification pair. BOTH are bounded in SQL, not here ────
+  //
+  // my_todos() generates its own rows rather than reading a table, so the
+  // ceiling is arithmetic rather than a filter: at most 14 days (it clamps
+  // to business_today() - 13) x the shops in my_branch_ids() x 7 item
+  // kinds, plus one delivery row per outstanding delivery. A KA at two
+  // shops tops out around 200. The 14-day clamp is asserted by 114's own
+  // verify block, so this declaration cannot quietly stop being true.
+  my_todos: "one row per shop x day x item kind — 14 days max, see 114",
+  // Ages out at 90 days for unread and 30 for read, INSIDE the function,
+  // so the bound does not depend on a sweeper nobody has scheduled.
+  my_notifications: "one row per event addressed to me — aged out at 90 days",
+
   // ── one value, no set at all ─────────────────────────────────────────
   approve_stock_adjustment: "scalar — uuid",
   business_today: "scalar — date",
@@ -406,11 +422,22 @@ if (undeclaredRpc.length) {
   process.exit(1)
 }
 
+// COUNTED from the declarations, not written down. The previous version of
+// these three lines said "14 scalar, 9 one row, 7 bounded" as literal text,
+// and adding two functions made the sentence disagree with the number
+// printed directly above it. A summary that has to be edited by hand is a
+// summary that is eventually wrong — which is the same defect as a comment
+// saying "~1,100 rows" above a read that caps at 1,000.
+const kinds = Object.values(RPC)
+const scalar = kinds.filter((d) => d.startsWith("scalar")).length
+const oneRow = kinds.filter((d) => d.startsWith("one row —")).length
+const sets   = kinds.length - scalar - oneRow
+
 console.log("OK: every list read says how it is bounded.")
-console.log(`    ${rpcs.length} .rpc() call(s) across ${Object.keys(RPC).length} function(s),`)
+console.log(`    ${rpcs.length} .rpc() call(s) across ${kinds.length} function(s),`)
 console.log("    each declared with how its result is bounded. None can reach")
-console.log("    1,000 rows: 14 return a scalar, 9 return exactly one row, and")
-console.log("    7 are bounded by people or shops.")
+console.log(`    1,000 rows: ${scalar} return a scalar, ${oneRow} return exactly one`)
+console.log(`    row, and ${sets} are bounded by people, shops or days.`)
 
 if (process.argv.includes("--rpc")) {
   console.log("")

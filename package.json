@@ -65,7 +65,10 @@
     "exercise:daily-sales": "tsx scripts/uat/exercise-daily-sales-merged.mjs",
     "exercise:key-in-day": "tsx scripts/uat/exercise-key-in-the-day.mjs",
     "exercise:stock-list": "tsx scripts/uat/exercise-stock-list-loader.mjs",
-    "check:removed-hidden": "node scripts/uat/check-removed-people-hidden.mjs"
+    "check:removed-hidden": "node scripts/uat/check-removed-people-hidden.mjs",
+    "exercise:supervisor-leave": "node scripts/uat/exercise-supervisor-leave.mjs",
+    "exercise:notifications": "node scripts/uat/exercise-notifications.mjs",
+    "exercise:feedback-export": "node scripts/uat/exercise-feedback-export.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.3",

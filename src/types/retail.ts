@@ -20,6 +20,12 @@ export interface RetailBranch {
   sales_source: string | null
   /** The shop's code in AdaPOS. Non-null exactly when sales_source is adapos. */
   pos_branch_code: string | null
+  /**
+   * 114. Local closing time, "HH:MM:SS". NULL means NOBODY HAS SAID — not
+   * that the shop has no hours. To-dos appear an hour before it; where null
+   * the fallback is used and the shop raises a to-do asking for the real one.
+   */
+  closing_time: string | null
   store_type: string | null
   created_at: string
 }

@@ -1,5 +1,7 @@
 "use client"
 
+import SearchableSelect from "@/components/ui/SearchableSelect"
+
 import { useMemo, useState, useTransition } from "react"
 import Link from "next/link"
 import { recordFeedback } from "./actions"
@@ -278,10 +280,19 @@ function RecordTab({
 
             <div className="grid grid-cols-2 gap-3">
               <Field label="Where from">
-                <select value={nationality} onChange={(e) => setNationality(e.target.value)} className="input-field">
-                  <option value="">— not asked —</option>
-                  {vocab.nationalities.map((n) => <option key={n.code} value={n.code}>{n.label}</option>)}
-                </select>
+                {/* 201 countries. A native <select> on a phone is a drum you
+                    scroll for ten seconds, at a till, with somebody waiting.
+                    Type-to-search, and the value is still only ever a code
+                    from the list — see SearchableSelect on why a datalist
+                    was the wrong shortcut. */}
+                <SearchableSelect
+                  id="feedback-nationality"
+                  ariaLabel="Where from"
+                  placeholder="Type a country…"
+                  options={vocab.nationalities}
+                  value={nationality}
+                  onChange={setNationality}
+                />
               </Field>
               <Field label="Why they came in">
                 <select value={reason} onChange={(e) => setReason(e.target.value)} className="input-field">
@@ -371,9 +382,29 @@ function RecentList({
 
   return (
     <div className="card">
-      <div className="card-pad border-b border-sand">
-        <h2 className="text-ink">Recent</h2>
-        <p className="text-xs text-muted">{entries.length} entr{entries.length === 1 ? "y" : "ies"}</p>
+      <div className="card-pad border-b border-sand flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-ink">Recent</h2>
+          <p className="text-xs text-muted">
+            {entries.length} entr{entries.length === 1 ? "y" : "ies"}
+            {/* The screen shows the most recent 500 and the EXPORT shows
+                everything. Said out loud, because a person reconciling a
+                spreadsheet against this list needs to know which is which
+                — a count that silently means "the first 500" is the
+                Import-checklist bug wearing different clothes. */}
+            {entries.length >= 500 && " — the most recent 500. The export has all of them."}
+          </p>
+        </div>
+        {/* A plain link, not a fetch-and-blob: the browser's own download
+            handles the filename, the progress and a big file, and a server
+            route is where the paging and the labelling have to live anyway. */}
+        <a
+          href="/feedback/export"
+          className="btn btn-ghost shrink-0 whitespace-nowrap"
+          download
+        >
+          Export to Excel
+        </a>
       </div>
       {entries.length === 0 ? (
         <div className="empty">

@@ -1471,6 +1471,114 @@ on that and had to clear `posted_at` first — the same two steps a hand
 removal needs. Worth knowing before writing any cleanup that touches posted
 rows.
 
+## A bare UPDATE escapes the SELECT policy. A filtered one does not.
+
+115 grants a supervisor `leave.approve`, which makes several long-decorative
+branch checks load-bearing for the first time. Sweeping for policies gated on
+a capability with **no branch clause** found five, four of them open since
+091 — and then the interesting part: working out whether they were reachable.
+
+The first answer written down was wrong, and in the confident direction:
+
+    PATCH /leave_requests?id=eq.<uuid>   { "status": "approved" }
+
+**That is refused**, and not by the fix. Postgres applies a table's SELECT
+policies to an UPDATE whose WHERE clause or SET expressions read existing
+rows, and `read leave_requests` has been branch-scoped since 044. A fix
+shipped with that story attached would have been correct code with a false
+explanation — and the explanation is what the next person reads.
+
+The form that works reads nothing:
+
+    update leave_requests set notes = 'x';    -- no WHERE, no RETURNING
+
+No row is read, so no SELECT policy is consulted, and the UPDATE policy is
+the only thing standing there. Measured on UAT as a real supervisor, each
+attempt rolled back, reported PER BRANCH rather than as a row count:
+
+| | loose | tight |
+|---|---|---|
+| `leave_requests` | touched 1 row at another shop | 0 |
+| `shift_swap_requests` | touched 1 row at another shop | 0 |
+| `shift_templates` | 1 at another shop **+ 2 company-wide** | 0 |
+| `shift_swap_days` read | read 1 of another shop's days | 0 |
+
+**A row COUNT could not have answered this.** The first measurement said
+"loose reached 1 of 2, tight reached 1" and read like no leak at all — one
+row either way. Which row is the whole question, and only naming the branch
+asks it.
+
+### How far each is actually reachable, which is a different question again
+
+Over HTTP the three WRITE holes are currently **unreachable: PostgREST
+refuses an unfiltered PATCH with a 400.** So they are a floor being repaired,
+not a door being shut — one PostgREST setting separates the SQL result from
+the HTTP one, and nothing in this repository owns that setting.
+
+**The SELECT leak is live right now**, needs no trick, and is the worst of
+the five: a supervisor plainly selecting `shift_swap_days` gets every
+branch's rows through the ordinary client. A staff-privacy leak, not only a
+permissions one.
+
+`npm run exercise:supervisor-leave` makes both requests as real signed-in
+people, restores the loose policy to prove each attempt REACHES the thing it
+claims to test, and puts the tight one back in a `finally` — exiting
+non-zero if it cannot verify the policies are tight again.
+
+### An embedded join re-applies the PARENT's policy and hides the leak
+
+The first version of that test asked for the leak like this:
+
+    shift_swap_days?select=*,shift_swap_requests!inner(branch_id)
+
+and went **green against a live leak**. `shift_swap_requests`'s own read
+policy was already scoped, so the inner join dropped the rows before the
+child table's broken policy ever mattered. Select the child table plainly,
+and resolve the parent's branch on the OWNER connection for the comparison.
+
+Same family as every other false pass here: the test was measuring something
+real, just not the thing it named.
+
+### And the policy half of "re-applying an early migration reverts a later one"
+
+CLAUDE.md already recorded that 044's fix replaces policies 009 creates and
+that **nothing marked it**. 115 had the same problem five times over, and
+the answer taken was to BACKPORT: the tightened policy now appears in 004,
+009, 041 and 044 as well, so re-applying any one of them in isolation yields
+the correct, tight policy rather than silently reopening the hole.
+
+`swap_request_branch` is defined in both 044 and 115 — knowingly, because
+production would otherwise need 044 re-applied to get it, and re-applying 044
+is what reverted 084's scoped policies once already. Both carry 066 version
+markers, so re-applying 044 over 115 now RAISES instead of stepping
+backwards.
+
+## A stored to-do goes stale even when you designed it not to
+
+114 splits notifications in two: to-dos worked out LIVE (no rows, cannot
+drift) and events STORED (a moment that happened). The split was the whole
+point of the design, approved before anything was built.
+
+The first draft then put **"somebody is waiting for your approval"** in the
+stored half — and never cleared it when the request was decided. Every
+approver would have gone on being told about leave settled weeks earlier.
+That is precisely the defect the live half exists to prevent, reintroduced
+by hand, inside the migration that explains why it must not happen.
+
+It was caught by 114's own verify block, which exercises the trigger with
+real rows and counts what is left afterwards.
+
+"Waiting for you" wears an event's clothes and is a question about NOW. Two
+tests that catch this class:
+
+- **does it stop being true on its own?** If yes, the row needs an explicit
+  deletion path, and the trigger that knows the status changed is where it
+  belongs.
+- **a notification about a row that is DELETED** is a link to a 404.
+  `subject_id` points at eight different tables, so no foreign key can cover
+  it and ON DELETE CASCADE is unavailable — it is a hand-written trigger on
+  each parent, and it is easy to forget it exists at all.
+
 ## A trigger test is not an RLS test
 
 `064` taught the profiles trigger which COLUMNS `people.manage` may change,

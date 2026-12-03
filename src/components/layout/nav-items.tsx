@@ -110,8 +110,16 @@ const HISTORY_ICON    = "M1 4v6h6 M23 20v-6h-6 M20.49 9A9 9 0 005.64 5.64L1 10m2
  * one, so gating the link advertised a restriction nothing enforced. RLS
  * scopes every figure on it to the branches you may see.
  */
+const BELL_ICON = "M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 01-3.46 0"
+
 const OVERVIEW_ITEMS: NavItem[] = [
   { label: "Overview", href: "/overview", icon: <Icon d={DASH_ICON} /> },
+  // No `needs`, like Overview and for the same reason: this page is PERSONAL.
+  // Every stored row is addressed to the signed-in person at write time, and
+  // every to-do is scoped by shop and capability inside my_todos(). Gating
+  // the link would advertise a restriction that is enforced somewhere else
+  // and would be a second opinion free to drift from the first.
+  { label: "Notifications", href: "/notifications", icon: <Icon d={BELL_ICON} /> },
 ]
 
 /**

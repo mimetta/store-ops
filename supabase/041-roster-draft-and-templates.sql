@@ -293,11 +293,14 @@ begin
          else 'true' end);
 end
 $g041_shift_templates$;
+-- 115 added can_access_branch: a supervisor holds shifts.manage (091),
+-- and without it they reach every shop's. Carried here so re-applying
+-- this file cannot reopen it.
 drop policy if exists "write shift_templates" on shift_templates;
 create policy "write shift_templates" on shift_templates
   for all to authenticated
-  using (public.has_capability('shifts.manage'))
-  with check (public.has_capability('shifts.manage'));
+  using (public.has_capability('shifts.manage') and public.can_access_branch(branch_id))
+  with check (public.has_capability('shifts.manage') and public.can_access_branch(branch_id));
 
 alter table shift_templates enable row level security;
 

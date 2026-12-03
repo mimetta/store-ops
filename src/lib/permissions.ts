@@ -57,6 +57,11 @@ export const CAPABILITIES = [
   // reconciliation — that is pos.money. No page exists for bills yet.
   "bills",
   "pos.money",
+  // Who is TOLD when the counted cash differs from what the POS says. A
+  // capability of its own because no existing one has this membership:
+  // pos.money includes the KA, who must not be told about their own till,
+  // and people.manage includes People, who are excluded by name. 114.
+  "pos.money.review",
   "traffic",
   "stock.count",
   "stock.variance.explain",
@@ -106,6 +111,11 @@ const CAPABILITY_ROLES: Record<Capability, readonly Role[]> = {
   "sales.manual":             ["admin", "manager", "supervisor", "ka"],
   "bills":                    ["admin", "manager", "supervisor", "ka"],
   "pos.money":                ["admin", "manager", "supervisor", "ka"],
+  // 114. NOT the same set as pos.money: a KA counts the drawer and must not
+  // be the one told it disagrees with the till. Not people.manage either —
+  // People were excluded by name. A supervisor gets it at their own shop,
+  // which `people_holding` enforces because they see no other.
+  "pos.money.review":         ["admin", "manager", "supervisor"],
   "traffic":                  ["admin", "manager", "supervisor", "ka"],
 
   "stock.count":              ["admin", "manager", "supervisor", "ka"],
@@ -124,7 +134,12 @@ const CAPABILITY_ROLES: Record<Capability, readonly Role[]> = {
   // every role — written out rather than via a constant so the matrix stays
   // literal and machine-comparable against supabase/004-rbac-rls.sql
   "leave.request":            ["admin", "manager", "supervisor", "ka", "logistics", "people", "marketing"],
-  "leave.approve":            ["admin", "manager", "people"],
+  // 115 added supervisor: they decide leave at their own shop. A supervisor
+  // is not in ALL_BRANCH_ROLES, so this widens WHAT they may do and never
+  // WHERE — the same bargain 091 made for shifts.manage. 115 also had to
+  // scope the "decide leave_requests" policy, which until then was
+  // has_capability() alone and had never needed to be more.
+  "leave.approve":            ["admin", "manager", "supervisor", "people"],
   "training.view":            ["admin", "manager", "supervisor", "ka", "logistics", "people", "marketing"],
   "training.manage":          ["admin", "manager", "people"],
 

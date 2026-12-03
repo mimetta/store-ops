@@ -346,6 +346,7 @@ export type Database = {
         Row: {
           active: boolean | null
           adapos_shop_code: string | null
+          closing_time: string | null
           created_at: string | null
           id: string
           location: string | null
@@ -359,6 +360,7 @@ export type Database = {
         Insert: {
           active?: boolean | null
           adapos_shop_code?: string | null
+          closing_time?: string | null
           created_at?: string | null
           id?: string
           location?: string | null
@@ -372,6 +374,7 @@ export type Database = {
         Update: {
           active?: boolean | null
           adapos_shop_code?: string | null
+          closing_time?: string | null
           created_at?: string | null
           id?: string
           location?: string | null
@@ -2044,6 +2047,84 @@ export type Database = {
           {
             foreignKeyName: "news_posted_by_fkey"
             columns: ["posted_by"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          branch_id: string | null
+          created_at: string
+          dismissed_at: string | null
+          href: string | null
+          id: string
+          kind: string
+          person_id: string
+          read_at: string | null
+          subject_id: string | null
+          subject_key: string
+          title: string
+        }
+        Insert: {
+          branch_id?: string | null
+          created_at?: string
+          dismissed_at?: string | null
+          href?: string | null
+          id?: string
+          kind: string
+          person_id: string
+          read_at?: string | null
+          subject_id?: string | null
+          subject_key?: string
+          title: string
+        }
+        Update: {
+          branch_id?: string | null
+          created_at?: string
+          dismissed_at?: string | null
+          href?: string | null
+          id?: string
+          kind?: string
+          person_id?: string
+          read_at?: string | null
+          subject_id?: string | null
+          subject_key?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "daily_entry_status"
+            referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "notifications_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_person_id_fkey"
+            columns: ["person_id"]
             isOneToOne: false
             referencedRelation: "staff_details_outstanding"
             referencedColumns: ["id"]
@@ -6982,8 +7063,66 @@ export type Database = {
           is_home: boolean
         }[]
       }
+      my_notifications: {
+        Args: never
+        Returns: {
+          branch_id: string | null
+          created_at: string
+          dismissed_at: string | null
+          href: string | null
+          id: string
+          kind: string
+          person_id: string
+          read_at: string | null
+          subject_id: string | null
+          subject_key: string
+          title: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "notifications"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      my_todos: {
+        Args: never
+        Returns: {
+          branch_id: string
+          branch_name: string
+          for_date: string
+          href: string
+          is_backlog: boolean
+          kind: string
+          label: string
+        }[]
+      }
       next_delivery_reference: { Args: { p_branch: string }; Returns: string }
       next_transfer_reference: { Args: never; Returns: string }
+      notify_holders: {
+        Args: {
+          p_branch: string
+          p_cap: string
+          p_href?: string
+          p_kind: string
+          p_subject?: string
+          p_subject_key?: string
+          p_title: string
+        }
+        Returns: number
+      }
+      notify_one: {
+        Args: {
+          p_branch?: string
+          p_href?: string
+          p_kind: string
+          p_person: string
+          p_subject?: string
+          p_subject_key?: string
+          p_title: string
+        }
+        Returns: undefined
+      }
       npd_window_end: { Args: { start_date: string }; Returns: string }
       open_count_for_today: {
         Args: { p_branch: string; p_warehouse: string }
@@ -7009,6 +7148,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      people_holding: {
+        Args: { p_branch: string; p_cap: string }
+        Returns: string[]
+      }
       person_footprint: {
         Args: { p_person: string }
         Returns: {
@@ -7029,6 +7172,7 @@ export type Database = {
         Returns: string
       }
       profile_actor_is_admin: { Args: never; Returns: boolean }
+      prune_notifications: { Args: never; Returns: number }
       publish_roster: {
         Args: { p_branch: string; p_month: string }
         Returns: {
@@ -7080,6 +7224,7 @@ export type Database = {
         Args: { p_note?: string; p_shortage: string }
         Returns: undefined
       }
+      role_sees_all_branches: { Args: { p_role: string }; Returns: boolean }
       roster_conflicts: {
         Args: { p_branch: string; p_month: string }
         Returns: {
@@ -7177,7 +7322,9 @@ export type Database = {
           nickname: string
         }[]
       }
+      swap_request_branch: { Args: { p_request: string }; Returns: string }
       today_count_id: { Args: { p_warehouse: string }; Returns: string }
+      todo_fallback_closing_time: { Args: never; Returns: string }
       units_entry_window: { Args: never; Returns: number }
       units_posted_on: {
         Args: { p_branch: string; p_date: string }

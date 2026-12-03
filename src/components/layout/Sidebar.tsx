@@ -8,12 +8,29 @@ import { SECTIONS, Icon, LOCK_ICON, ClosedTag, type NavItem } from "./nav-items"
 import { useCollapsedSections } from "./nav-collapse"
 
 interface SidebarProps {
+  /** Counts to show beside a link, keyed by href. Supplied by the layout so
+   *  the badge and the page it points at come from the SAME query — a badge
+   *  that disagrees with its page is worse than no badge. */
+  badges?: Record<string, number>
   profile: Profile | null
   /** Which deployment this is. See lib/build-stamp.ts. */
   build?: { sha: string; startedAt: string }
 }
 
-export default function Sidebar({ profile, build }: SidebarProps) {
+export default function Sidebar({ profile, build, badges }: SidebarProps) {
+  /** A count beside a link, or nothing. Zero renders NOTHING rather than a
+   *  "0" — a badge saying zero is a thing to look at that means there is
+   *  nothing to look at. */
+  const badge = (href: string) => {
+    const n = badges?.[href] ?? 0
+    if (n <= 0) return null
+    return (
+      <span className="shrink-0 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px]
+                       font-semibold leading-none text-white tabular-nums">
+        {n > 99 ? "99+" : n}
+      </span>
+    )
+  }
   const pathname   = usePathname()
   // Nav visibility comes from the same matrix the pages use — see
   // lib/permissions.ts. Nothing here re-derives permissions from portal_role.
@@ -59,6 +76,7 @@ export default function Sidebar({ profile, build }: SidebarProps) {
       >
         <span className="shrink-0">{item.icon}</span>
         <span className="flex-1">{item.label}</span>
+        {badge(item.href)}
       </Link>
     )
   }

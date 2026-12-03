@@ -7,6 +7,23 @@ import { parseCsvRows } from "@/lib/csv"
 import { findUnitProblems, unitProblemMessage, priceFromCell } from "@/lib/product-import"
 import { SHOP_STORE_TYPES } from "@/lib/branches"
 import { closeShop, openShop } from "./store/period-actions"
+
+/**
+ * An hour before closing, as words, for the hint under the control.
+ *
+ * Done here in HH:MM arithmetic rather than with a Date, because a Date
+ * would be constructed in the DEVICE's timezone and a phone in another one
+ * would be told a different hour than the database will use. The figure the
+ * hint promises has to be the figure `my_todos()` computes, and that one is
+ * Asia/Bangkok wall-clock throughout.
+ */
+function shiftBackAnHour(hhmm: string): string {
+  const [h, m] = hhmm.split(":").map(Number)
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm
+  // Midnight closing wraps to 23:00 the day before, which is right: a shop
+  // shutting at 00:00 wants its to-dos at 23:00, not at -01:00.
+  return `${String((h + 23) % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+}
 import { useProfile } from "@/lib/hooks"
 import { can } from "@/lib/permissions"
 import PageHeader from "@/components/retail/PageHeader"
@@ -48,7 +65,7 @@ const TABS: { key: Tab; label: string }[] = [
 // anyway, so whatever is sent here is overruled by the trigger.
 const EMPTY_BRANCH = {
   name: "", location: "", active: true, shop_group_code: "",
-  sales_source: "keyed", pos_branch_code: "",
+  sales_source: "keyed", pos_branch_code: "", closing_time: "",
 }
 
 function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void }) {
@@ -104,6 +121,8 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
       name: b.name, location: b.location ?? "", active: b.active,
       shop_group_code: b.shop_group_code ?? (b.store_type === "office" ? "__office" : ""),
       sales_source: b.sales_source ?? "keyed",
+      // `time` comes back as HH:MM:SS; <input type="time"> wants HH:MM.
+      closing_time: (b.closing_time as string | null)?.slice(0, 5) ?? "",
       pos_branch_code: b.pos_branch_code ?? "",
     })
     setDrawerOpen(true)
@@ -139,6 +158,9 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
       // constraint violation rather than a half-saved row.
       ...(isOffice ? {} : {
         sales_source: form.sales_source,
+        // Empty means NOT SET, and must be written as null rather than as a
+        // guess. A shop's hours are a business fact; see 114.
+        closing_time: form.closing_time.trim() || null,
         pos_branch_code: form.sales_source === "adapos"
           ? (form.pos_branch_code.trim() || null) : null,
       }),
@@ -213,6 +235,7 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
             <th className="text-left px-4 py-3 text-muted font-medium">Location</th>
             <th className="text-left px-4 py-3 text-muted font-medium">Group</th>
             <th className="text-left px-4 py-3 text-muted font-medium">Sales from</th>
+            <th className="text-left px-4 py-3 text-muted font-medium">Closes</th>
             <th className="text-left px-4 py-3 text-muted font-medium">Status</th>
             <th className="px-4 py-3" />
           </tr></thead>
@@ -238,6 +261,14 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
                     : b.sales_source === "keyed" ? "Keyed in Store Ops"
                     : b.sales_source === "expense_portal" ? "Expense portal"
                     : "—"}
+                </td>
+                <td className="px-4 py-3 text-muted">
+                  {/* "Not set" in words, not a dash. A dash reads as "no
+                      closing time", which is not a thing a shop can have —
+                      what is true is that nobody has told us. */}
+                  {b.closing_time
+                    ? (b.closing_time as string).slice(0, 5)
+                    : <span className="text-amber-70">Not set</span>}
                 </td>
                 <td className="px-4 py-3">
                   <span className={`badge border ${b.active ? "bg-good-50 text-good-70 border-sage" : "bg-panel text-muted border-sand"}`}>
@@ -352,6 +383,38 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
             </p>
           </div>
           )}
+
+          {!isOfficeForm && (
+          <div>
+            {/* ── WHEN IT CLOSES ─────────────────────────────────────────
+                To-dos appear ONE HOUR before this time, and anything still
+                undone comes back the next morning as a backlog row.
+
+                NOT required, and deliberately not defaulted. Nobody has
+                given me these times and a shop's hours are not derivable
+                from anything we hold — the same rule as its type. Left
+                blank, the shop falls back to 17:00 AND raises a to-do of
+                its own saying so, which is the difference between a guess
+                and a guess that announces itself. */}
+            <label className="block text-sm font-medium text-muted mb-1.5">
+              When it closes
+            </label>
+            <input
+              type="time"
+              value={form.closing_time}
+              onChange={(e) => setForm({ ...form, closing_time: e.target.value })}
+              aria-label="Closing time"
+              className="input-field"
+            />
+            <p className="text-subtle text-xs mt-1.5">
+              {form.closing_time
+                ? `To-dos for this shop appear from ${shiftBackAnHour(form.closing_time)}.`
+                : "Not set — to-dos fall back to 16:00, and this shop will keep "
+                  + "asking you for the real time until you give it."}
+            </p>
+          </div>
+          )}
+
           {/* The Active toggle is GONE from this form.
               111 made `branches.active` follow from shop_open_periods by
               trigger, so a toggle here would be a control the next period

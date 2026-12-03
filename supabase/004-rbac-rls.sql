@@ -116,6 +116,14 @@ insert into role_capabilities (role, capability) values
   ('admin','bills'),             ('manager','bills'),             ('supervisor','bills'),
   ('ka','bills'),
   ('admin','pos.money'),         ('manager','pos.money'),         ('supervisor','pos.money'),
+  -- 114: who is TOLD when the counted cash differs from the POS. A separate
+  -- capability because no existing one has this membership — `pos.money`
+  -- includes the KA, who must not be told about their own till, and
+  -- `people.manage` includes People, who the owner excluded by name.
+  -- Listed HERE as well, because this file clears role_capabilities and
+  -- re-seeds it — see the rebuild-safe marker in 114.
+  ('admin','pos.money.review'),  ('manager','pos.money.review'),
+  ('supervisor','pos.money.review'),
   ('ka','pos.money'),
   -- 093 added ka: Traffic, Membership & review, and the country counts.
   ('admin','traffic'),           ('manager','traffic'),           ('supervisor','traffic'),
@@ -151,7 +159,14 @@ insert into role_capabilities (role, capability) values
   ('admin','leave.request'),     ('manager','leave.request'),     ('supervisor','leave.request'),
   ('ka','leave.request'),        ('logistics','leave.request'),   ('people','leave.request'),
   ('marketing','leave.request'),
+  -- 115 added supervisor: they decide leave at their own shop, and RLS
+  -- confines them there. Listed HERE as well, because this file clears
+  -- role_capabilities and re-seeds it — see the rebuild-safe marker in 115.
+  -- 115 also had to SCOPE the "decide leave_requests" policy below: it was
+  -- has_capability() alone, which was harmless only while every holder saw
+  -- every shop.
   ('admin','leave.approve'),     ('manager','leave.approve'),     ('people','leave.approve'),
+  ('supervisor','leave.approve'),
 
   ('admin','training.view'),     ('manager','training.view'),     ('supervisor','training.view'),
   ('ka','training.view'),        ('logistics','training.view'),   ('people','training.view'),
@@ -477,10 +492,16 @@ create policy "read leave_requests" on leave_requests
 create policy "insert own leave_requests" on leave_requests
   for insert to authenticated
   with check (staff_id = auth.uid() and public.has_capability('leave.request'));
+-- 115 added can_access_branch. It was has_capability() alone, which was
+-- harmless only while every role holding leave.approve saw every shop. A
+-- supervisor now holds it, and without this clause PostgREST would accept
+-- `PATCH /leave_requests?id=eq.<uuid>` for ANY shop's request — decide_day_off
+-- checks the branch, but nothing obliges a caller to go through it.
+-- Carried here so re-applying 004 cannot reopen it.
 create policy "decide leave_requests" on leave_requests
   for update to authenticated
-  using (public.has_capability('leave.approve'))
-  with check (public.has_capability('leave.approve'));
+  using (public.has_capability('leave.approve') and public.can_access_branch(branch_id))
+  with check (public.has_capability('leave.approve') and public.can_access_branch(branch_id));
 
 -- ── calendar_events ────────────────────────────────────────────────────────
 drop policy if exists "Authenticated can view calendar_events"     on calendar_events;

@@ -63,8 +63,10 @@ const PRIMARY: Tab[] = [
 
 const MORE_ICON = "M4 6h16 M4 12h16 M4 18h16"
 
-export default function TabBar({ profile, build }: {
+export default function TabBar({ profile, build, badges }: {
   profile: Profile | null
+  /** Counts beside a link, keyed by href. See Sidebar. */
+  badges?: Record<string, number>
   /** Which deployment this is — shown at the foot of the More sheet, because
    *  the phone is where the testing happens and where the question
    *  "is this the build with the fix in it" actually has to be answered. */
@@ -174,7 +176,14 @@ export default function TabBar({ profile, build }: {
                                 ${isActive(i.href) ? "text-brown font-medium bg-panel/50" : "text-ink"}`}
                   >
                     <span className="shrink-0 text-muted">{i.icon}</span>
-                    {i.label}
+                    <span className="flex-1">{i.label}</span>
+                    {(badges?.[i.href] ?? 0) > 0 && (
+                      <span className="shrink-0 rounded-full bg-brand-600 px-1.5 py-0.5
+                                       text-[10px] font-semibold leading-none text-white
+                                       tabular-nums">
+                        {badges![i.href] > 99 ? "99+" : badges![i.href]}
+                      </span>
+                    )}
                   </Link>
                   )
                 ))}

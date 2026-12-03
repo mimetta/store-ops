@@ -216,6 +216,19 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('115', '115', 'schema', 'a supervisor approves leave at their own shop',
+    exists (select 1 from role_capabilities
+             where role = 'supervisor' and capability = 'leave.approve')
+    -- The grant alone is not the migration: it also SCOPED five policies,
+    -- and shipping the grant without those is the hole it exists to avoid.
+    and (select coalesce(qual,'') like '%can_access_branch%' from pg_policies
+          where tablename = 'leave_requests' and policyname = 'decide leave_requests')),
+  ('114', '114', 'schema', 'notifications, to-dos, and a shop''s closing time',
+    to_regclass('public.notifications') is not null
+    and to_regprocedure('public.my_todos()') is not null
+    and exists (select 1 from information_schema.columns
+                 where table_schema='public' and table_name='branches'
+                   and column_name='closing_time')),
   ('113', '113', 'data',   'the shop groups read as asked',
     (select label = 'Owned store' from shop_groups where code = 'owned')),
   ('112', '112', 'data',   'the six places that are now also shops', null),
