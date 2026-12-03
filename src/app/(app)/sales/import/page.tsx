@@ -69,6 +69,12 @@ export default async function SalesImportPage() {
   // added later are all included. An office cannot import a sales file.
   // Whether a shop actually HAS a file is `posExport` below, which is a
   // different question from what kind of shop it is.
+  // Every shop they work at, INCLUDING the ones that cannot import. The
+  // picker says why a shop is missing rather than hiding it: a KA at Siam
+  // Discovery looking for their shop in this list and not finding it has
+  // no way to tell "I am not allowed" from "it is not here".
+  // store-type: negated — the three shop types and anything added later
+  // are all included; an office cannot import a sales file.
   const branches: ImportBranch[] = ((branchRows ?? []) as BRow[])
     .filter((b) => b.store_type !== "office")
     .filter((b) => seesAll || myIds.size === 0 || myIds.has(b.id))

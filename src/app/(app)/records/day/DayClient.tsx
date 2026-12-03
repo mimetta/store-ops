@@ -47,11 +47,14 @@ const money = (n: number) =>
 interface Draft { productId: string; units: string; amount: string }
 
 export default function DayClient({
-  branches, branchId, branchName, date, today, mayKey,
+  branches, posShops, branchId, branchName, date, today, mayKey,
   existingTotal, existingVip, existingBills, splitBills,
   npdProducts, keyed, earlierUnits,
 }: {
   branches: { id: string; name: string }[]
+  /** Shops the person works at that take their sales from AdaPOS, so are
+   *  deliberately not in the picker. Named rather than hidden. */
+  posShops: string[]
   branchId: string
   branchName: string
   date: string
@@ -174,6 +177,15 @@ export default function DayClient({
           />
         </label>
       </div>
+
+      {posShops.length > 0 && (
+        <p className="text-[12px] text-muted mb-3">
+          {posShops.join(" and ")} {posShops.length === 1 ? "is" : "are"} not in
+          this list: {posShops.length === 1 ? "it takes" : "they take"} sales
+          from an AdaPOS file, so {posShops.length === 1 ? "its" : "their"} day
+          comes from Import rather than being keyed.
+        </p>
+      )}
 
       {msg && (
         <div className={`note ${msg.ok ? "note-g" : "note-r"} mb-3`}>

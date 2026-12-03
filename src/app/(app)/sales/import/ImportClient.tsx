@@ -149,10 +149,29 @@ export default function ImportClient({
             disabled={branches.length <= 1}
             className="bg-transparent text-xs text-ink outline-none"
           >
-            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {/* A shop with no AdaPOS file is SHOWN and disabled, with the
+                reason on the option. Dropping it from the list would make
+                "not allowed" and "not here" look identical, which is the
+                nav bug this project already had once. */}
+            {branches.map((b) => (
+              <option key={b.id} value={b.id} disabled={!b.posExport}>
+                {b.name}{b.posExport ? "" : " — no AdaPOS file"}
+              </option>
+            ))}
           </select>
         </label>
       </div>
+
+      {!branch.posExport && (
+        <div className="note note-a mb-3">
+          <span aria-hidden="true">!</span>
+          <span>
+            {branch.name} has no AdaPOS file — its sales are keyed in Store
+            Ops, on Key in the day. Nothing is imported here for it. A shop
+            &rsquo;s source is set on Setting &rsaquo; Shop.
+          </span>
+        </div>
+      )}
 
       {/* FIRST, because the question somebody opens this page with is "what
           is missing", not "where do I drop a file". Only at a POS branch —

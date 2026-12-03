@@ -58,6 +58,7 @@ export default async function KeyInTheDayPage({ searchParams }: {
   // `save_keyed_sales_day` refuses them outright, so the picker must not
   // offer them in the first place.
   const keyedShops = scope.branches.filter((b) => !b.posExport)
+  const posShops = scope.branches.filter((b) => b.posExport)
   if (keyedShops.length === 0) {
     return (
       <NoRows
@@ -127,6 +128,9 @@ export default async function KeyInTheDayPage({ searchParams }: {
   return (
     <DayClient
       branches={keyedShops.map((b) => ({ id: b.id, name: b.name }))}
+      // The shops NOT offered, so the picker can say why rather than
+      // leaving somebody hunting for one that is missing.
+      posShops={posShops.map((b) => b.name)}
       branchId={branchId}
       branchName={branchName}
       date={date}

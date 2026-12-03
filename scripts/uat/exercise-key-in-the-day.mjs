@@ -161,7 +161,10 @@ console.log("\n── VIP already recorded is not wiped by a page with no VIP fi
 console.log("\n── new products are part of the day, not on top of it ──")
 {
   const { rows: [prod] } = await db.query(`select id, name from products where active limit 1`)
+  // BOTH dates: 110 made products_npd_has_both_dates refuse a start with
+  // no end, and this probe predates it. The constraint caught it.
   await db.query(`update products set npd_start_date = business_today(),
+    npd_end_date = public.npd_window_end(business_today()),
     npd_set_by = (select id from profiles limit 1), npd_set_at = now() where id = $1`, [prod.id])
 
   const ok = await mgr.sb.rpc("save_keyed_sales_day", {
@@ -186,8 +189,8 @@ console.log("\n── new products are part of the day, not on top of it ──"
   ck(n.n === 0, "a new-product line is NOT written as units sold",
      "npd_daily_sales, not sales_posting_lines")
 
-  await db.query(`update products set npd_start_date = null, npd_set_by = null,
-    npd_set_at = null where id = $1`, [prod.id])
+  await db.query(`update products set npd_start_date = null, npd_end_date = null,
+    npd_set_by = null, npd_set_at = null where id = $1`, [prod.id])
 }
 
 console.log("\n── a shop WITH a till is refused ──")

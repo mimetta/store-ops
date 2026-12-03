@@ -16,6 +16,10 @@ export interface RetailBranch {
   /** own_store | consignment | popup | office — see lib/branches.ts */
   /** 111: the group decides store_type. NULL only for an office. */
   shop_group_code: string | null
+  /** 111: adapos | keyed | expense_portal. Bound to pos_branch_code. */
+  sales_source: string | null
+  /** The shop's code in AdaPOS. Non-null exactly when sales_source is adapos. */
+  pos_branch_code: string | null
   store_type: string | null
   created_at: string
 }

@@ -6,6 +6,7 @@ import { readAll } from "@/lib/supabase/read-all"
 import { parseCsvRows } from "@/lib/csv"
 import { findUnitProblems, unitProblemMessage, priceFromCell } from "@/lib/product-import"
 import { SHOP_STORE_TYPES } from "@/lib/branches"
+import { closeShop, openShop } from "./store/period-actions"
 import { useProfile } from "@/lib/hooks"
 import { can } from "@/lib/permissions"
 import PageHeader from "@/components/retail/PageHeader"
@@ -45,11 +46,16 @@ const TABS: { key: Tab; label: string }[] = [
 // store-type: a DEFAULT for a new shop's form, not a branch — the person
 // picks the real one before saving, and 111 made the shop GROUP decide it
 // anyway, so whatever is sent here is overruled by the trigger.
-const EMPTY_BRANCH = { name: "", location: "", active: true, shop_group_code: "" }
+const EMPTY_BRANCH = {
+  name: "", location: "", active: true, shop_group_code: "",
+  sales_source: "keyed", pos_branch_code: "",
+}
 
 function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void }) {
   const supabase = createClient()
   const [shopGroups, setShopGroups] = useState<{ code: string; label: string }[]>([])
+  const [periods, setPeriods] = useState<Record<string,
+    { opened_on: string; closed_on: string | null; note: string | null }>>({})
   const [branches, setBranches] = useState<RetailBranch[]>([])
   const [loading, setLoading] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -59,18 +65,35 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
 
   const load = useCallback(async () => {
     setLoading(true)
-    // rows: bounded — one row per shop, and the groups, which are four.
-    const [{ data }, { data: groups }] = await Promise.all([
+    // rows: bounded — one row per shop, the four groups, and at most a
+    // few periods per shop.
+    const [{ data }, { data: groups }, { data: pers }] = await Promise.all([
       supabase.from("branches").select("*").order("name"),
       supabase.from("shop_groups").select("code, label")
         .eq("active", true).order("sort_order"),
+      supabase.from("shop_open_periods")
+        .select("branch_id, opened_on, closed_on, note")
+        .order("opened_on", { ascending: false }),
     ])
+    // The LATEST period per shop — open if there is one, otherwise the
+    // most recent closure, which is what somebody wants to read.
+    const latest: Record<string, { opened_on: string; closed_on: string | null; note: string | null }> = {}
+    for (const r of (pers ?? []) as { branch_id: string; opened_on: string; closed_on: string | null; note: string | null }[]) {
+      if (!latest[r.branch_id] || r.closed_on === null) latest[r.branch_id] = r
+    }
+    setPeriods(latest)
     setBranches((data ?? []) as RetailBranch[])
     setShopGroups((groups ?? []) as { code: string; label: string }[])
     setLoading(false)
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  // An office has no sales and no trading periods, so the controls for
+  // both are absent rather than disabled — a disabled field invites "why
+  // can I not set this", and the answer is that the question does not
+  // apply.
+  const isOfficeForm = form.shop_group_code === "__office"
 
   function openAdd() { setEditing(null); setForm(EMPTY_BRANCH); setDrawerOpen(true) }
   // store-type: a row with no group is an office — the only kind that has
@@ -80,6 +103,8 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
     setForm({
       name: b.name, location: b.location ?? "", active: b.active,
       shop_group_code: b.shop_group_code ?? (b.store_type === "office" ? "__office" : ""),
+      sales_source: b.sales_source ?? "keyed",
+      pos_branch_code: b.pos_branch_code ?? "",
     })
     setDrawerOpen(true)
   }
@@ -96,17 +121,44 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
     // is the one row with no group, and it is the only place store_type is
     // written directly — there is no group that means "not a shop".
     const isOffice = form.shop_group_code === "__office"
+    if (!isOffice && form.sales_source === "adapos" && !form.pos_branch_code.trim()) {
+      toast("err", "An AdaPOS shop needs its shop code — the file is matched on it.")
+      setSaving(false); return
+    }
     const payload = {
       name: form.name,
       location: form.location || null,
-      active: form.active,
+      // `active` is NOT sent: the trigger owns it. A new shop gets its
+      // first open period below.
       shop_group_code: isOffice ? null : form.shop_group_code,
       // store-type: see above — office only, the other three come from the group.
       ...(isOffice ? { store_type: "office" } : {}),
+      // An office has no sales at all, so it gets neither field. For a shop
+      // the pair goes together: 111's CHECK refuses `adapos` without a code
+      // and a code without `adapos`, so sending one without the other is a
+      // constraint violation rather than a half-saved row.
+      ...(isOffice ? {} : {
+        sales_source: form.sales_source,
+        pos_branch_code: form.sales_source === "adapos"
+          ? (form.pos_branch_code.trim() || null) : null,
+      }),
     }
-    const { error } = editing
-      ? await supabase.from("branches").update(payload).eq("id", editing.id)
-      : await supabase.from("branches").insert(payload)
+    let error
+    if (editing) {
+      ({ error } = await supabase.from("branches").update(payload).eq("id", editing.id))
+    } else {
+      const ins = await supabase.from("branches").insert(payload).select("id").single()
+      error = ins.error
+      // A new shop starts TRADING, and under 111 that means it needs an
+      // open period — `active` alone would be true with no period behind
+      // it, which is the two-answers state the trigger exists to prevent.
+      if (!error && ins.data) {
+        const r = await openShop(ins.data.id as string,
+          new Date().toISOString().slice(0, 10),
+          "Added to Store Ops on this day.")
+        if (!r.ok) error = { message: r.error ?? "The shop was added but its open period was not." }
+      }
+    }
     if (error) { toast("err", error.message) } else {
       toast("ok", editing ? "Shop updated." : "Shop added.")
       void logActivity({ action: editing ? "branch_updated" : "branch_created", module: "retail_settings", recordLabel: form.name })
@@ -115,9 +167,34 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
     setSaving(false)
   }
 
-  async function toggleActive(b: RetailBranch) {
-    await supabase.from("branches").update({ active: !b.active }).eq("id", b.id)
-    toast("ok", `${b.name} ${b.active ? "deactivated" : "activated"}.`)
+  // 111 made `active` follow from shop_open_periods by trigger, so writing
+  // it directly is a change the next period edit silently overrules. This
+  // asks for the DATE instead and writes a period; `active` follows.
+  const [periodFor, setPeriodFor] = useState<RetailBranch | null>(null)
+  const [periodDate, setPeriodDate] = useState("")
+  const [periodNote, setPeriodNote] = useState("")
+  const [periodBusy, setPeriodBusy] = useState(false)
+
+  function askPeriod(b: RetailBranch) {
+    setPeriodFor(b)
+    setPeriodDate(new Date().toISOString().slice(0, 10))
+    setPeriodNote("")
+  }
+
+  async function savePeriod() {
+    if (!periodFor) return
+    setPeriodBusy(true)
+    const r = periodFor.active
+      ? await closeShop(periodFor.id, periodDate, periodNote)
+      : await openShop(periodFor.id, periodDate, periodNote)
+    setPeriodBusy(false)
+    if (!r.ok) { toast("err", r.error ?? "That did not save."); return }
+    toast("ok", `${periodFor.name} ${periodFor.active ? "closed" : "opened"} on ${periodDate}.`)
+    void logActivity({
+      action: periodFor.active ? "shop_closed" : "shop_opened",
+      module: "retail_settings", recordLabel: `${periodFor.name} ${periodDate}`,
+    })
+    setPeriodFor(null)
     load()
   }
 
@@ -135,11 +212,12 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
             <th className="text-left px-4 py-3 text-muted font-medium">Name</th>
             <th className="text-left px-4 py-3 text-muted font-medium">Location</th>
             <th className="text-left px-4 py-3 text-muted font-medium">Group</th>
+            <th className="text-left px-4 py-3 text-muted font-medium">Sales from</th>
             <th className="text-left px-4 py-3 text-muted font-medium">Status</th>
             <th className="px-4 py-3" />
           </tr></thead>
           <tbody>
-            {loading ? <tr><td colSpan={5} className="px-4 py-10 text-center text-subtle">Loading…</td></tr>
+            {loading ? <tr><td colSpan={6} className="px-4 py-10 text-center text-subtle">Loading…</td></tr>
               : branches.map((b) => (
               <tr key={b.id} className="border-b border-sand hover:bg-panel transition-colors">
                 <td className="px-4 py-3 text-ink font-medium">{b.name}</td>
@@ -154,16 +232,37 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
                   {shopGroups.find((g) => g.code === b.shop_group_code)?.label
                     ?? (b.store_type === "office" ? "Not a shop (office)" : "—")}
                 </td>
+                <td className="px-4 py-3 text-muted">
+                  {b.sales_source === "adapos"
+                    ? `AdaPOS · ${b.pos_branch_code ?? "no code"}`
+                    : b.sales_source === "keyed" ? "Keyed in Store Ops"
+                    : b.sales_source === "expense_portal" ? "Expense portal"
+                    : "—"}
+                </td>
                 <td className="px-4 py-3">
                   <span className={`badge border ${b.active ? "bg-good-50 text-good-70 border-sage" : "bg-panel text-muted border-sand"}`}>
-                    {b.active ? "Active" : "Inactive"}
+                    {b.active ? "Trading" : "Closed"}
                   </span>
+                  {/* The period's DATE and NOTE.
+                      check:written-and-never-read caught this: the Close
+                      dialog asks why, and nothing showed the answer —
+                      somebody typing a reason at a shop door believing a
+                      person would read it. That is the 029 defect, found
+                      by the check the day it was written. */}
+                  {periods[b.id] && (
+                    <span className="block text-[11px] text-subtle mt-0.5">
+                      {b.active
+                        ? `since ${periods[b.id].opened_on}`
+                        : `closed ${periods[b.id].closed_on}`}
+                      {periods[b.id].note ? ` — ${periods[b.id].note}` : ""}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex gap-2 justify-end">
                     <button onClick={() => openEdit(b)} className="btn-ghost text-xs py-1 px-2 border border-sand">Edit</button>
-                    <button onClick={() => toggleActive(b)} className="btn-ghost text-xs py-1 px-2 border border-sand">
-                      {b.active ? "Deactivate" : "Activate"}
+                    <button onClick={() => askPeriod(b)} className="btn-ghost text-xs py-1 px-2 border border-sand">
+                      {b.active ? "Close" : "Open"}
                     </button>
                   </div>
                 </td>
@@ -213,19 +312,104 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
               monthly goal.
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setForm({ ...form, active: !form.active })}
-              className={`relative inline-flex h-6 w-11 rounded-full transition-colors ${form.active ? "bg-sage" : "bg-panel"}`}>
-              <span className={`inline-block h-4 w-4 rounded-full bg-cream shadow transition-transform mt-1 ${form.active ? "translate-x-6" : "translate-x-1"}`} />
-            </button>
-            <span className="text-sm text-muted">Active</span>
+          {!isOfficeForm && (
+          <div>
+            {/* ONE source, never two. 111 binds this to pos_branch_code by
+                a CHECK in both directions, so the AdaPOS code below is
+                required for `adapos` and refused for anything else — the
+                database will not let the two disagree, whatever this form
+                sends. */}
+            <label className="block text-sm font-medium text-muted mb-1.5">
+              Where its sales come from *
+            </label>
+            <select
+              required
+              value={form.sales_source}
+              onChange={(e) => setForm({ ...form, sales_source: e.target.value })}
+              className="input-field"
+            >
+              <option value="keyed">Keyed in Store Ops</option>
+              <option value="adapos">AdaPOS file</option>
+              <option value="expense_portal">Expense portal</option>
+            </select>
+            {form.sales_source === "adapos" && (
+              <input
+                type="text"
+                required
+                value={form.pos_branch_code}
+                onChange={(e) => setForm({ ...form, pos_branch_code: e.target.value })}
+                placeholder="AdaPOS shop code, e.g. 00003"
+                aria-label="AdaPOS shop code"
+                className="input-field mt-2"
+              />
+            )}
+            <p className="text-subtle text-xs mt-1.5">
+              {form.sales_source === "adapos"
+                ? "Import offers this shop, and the code must match the one in its file."
+                : form.sales_source === "keyed"
+                  ? "Key in the day offers this shop. Import does not."
+                  : "Nothing reads this yet — the Expense portal is a design, not a build. Until it exists this shop will look as though it has no sales."}
+            </p>
           </div>
+          )}
+          {/* The Active toggle is GONE from this form.
+              111 made `branches.active` follow from shop_open_periods by
+              trigger, so a toggle here would be a control the next period
+              edit silently overrules — it would look like it worked and
+              then undo itself. Opening and closing is Close/Open in the
+              list, which asks for the DATE and writes a period. */}
+          {editing && (
+            <p className="text-subtle text-xs">
+              {editing.active
+                ? "This shop is trading. Use Close in the list to record the day it stops."
+                : "This shop is closed. Use Open in the list to record the day it starts again — it keeps all its history."}
+            </p>
+          )}
           <div className="flex gap-3 pt-2">
             <button type="submit" disabled={saving} className="btn-primary flex-1 py-2.5">{saving ? "Saving…" : "Save"}</button>
             <button type="button" onClick={() => setDrawerOpen(false)} className="btn-ghost flex-1 py-2.5 border border-sand">Cancel</button>
           </div>
         </form>
       </Drawer>
+      {/* Close / Open. Asks for the DATE, because "this shop stopped
+          trading" is a fact with a day attached and `active` alone throws
+          that away. The period is what gets written; `active` follows. */}
+      {periodFor && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center
+                        bg-ink/20 p-4" role="dialog" aria-modal="true"
+             aria-label={`${periodFor.active ? "Close" : "Open"} ${periodFor.name}`}>
+          <div className="card card-pad w-full max-w-sm">
+            <h3 className="text-[15px] font-medium mb-1">
+              {periodFor.active ? "Close" : "Open"} {periodFor.name}
+            </h3>
+            <p className="text-[13px] text-muted mb-3">
+              {periodFor.active
+                ? "It stops appearing in pickers from this date. Everything already recorded against it stays."
+                : "It starts appearing in pickers again from this date. This is the same shop, with a second trading period — not a new one."}
+            </p>
+            <label className="block text-sm font-medium text-muted mb-1.5">
+              {periodFor.active ? "Closed on" : "Opened on"}
+            </label>
+            <input type="date" value={periodDate} max={new Date().toISOString().slice(0, 10)}
+                   onChange={(e) => setPeriodDate(e.target.value)}
+                   aria-label={periodFor.active ? "Closed on" : "Opened on"}
+                   className="input-field mb-2" />
+            <input type="text" value={periodNote}
+                   onChange={(e) => setPeriodNote(e.target.value)}
+                   placeholder="Why, in a few words (optional)"
+                   aria-label="Note" className="input-field mb-3" />
+            <div className="flex gap-2">
+              <button onClick={savePeriod} disabled={periodBusy || !periodDate}
+                      className="btn-primary flex-1">
+                {periodBusy ? "Saving…" : periodFor.active ? "Close the shop" : "Open the shop"}
+              </button>
+              <button onClick={() => setPeriodFor(null)} disabled={periodBusy}
+                      className="btn-ghost border border-sand">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </>
   )
 }
