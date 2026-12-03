@@ -235,12 +235,13 @@ const RPC = {
   // ── 114: the notification pair. BOTH are bounded in SQL, not here ────
   //
   // my_todos() generates its own rows rather than reading a table, so the
-  // ceiling is arithmetic rather than a filter: at most 14 days (it clamps
-  // to business_today() - 13) x the shops in my_branch_ids() x 7 item
-  // kinds, plus one delivery row per outstanding delivery. A KA at two
-  // shops tops out around 200. The 14-day clamp is asserted by 114's own
-  // verify block, so this declaration cannot quietly stop being true.
-  my_todos: "one row per shop x day x item kind — 14 days max, see 114",
+  // ceiling is arithmetic rather than a filter: at most 3 days (it clamps
+  // to business_today() - 2, cut from 14 by 116) x the STAFFED shops in
+  // my_branch_ids() x 6 item kinds, plus one row per outstanding delivery.
+  // A KA at two shops tops out around 40. Both the clamp and the removal of
+  // the old one are asserted by 116's verify block, so this declaration
+  // cannot quietly stop being true.
+  my_todos: "one row per staffed shop x day x item kind — 3 days max, see 116",
   // Ages out at 90 days for unread and 30 for read, INSIDE the function,
   // so the bound does not depend on a sweeper nobody has scheduled.
   my_notifications: "one row per event addressed to me — aged out at 90 days",

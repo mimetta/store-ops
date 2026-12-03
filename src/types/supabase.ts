@@ -348,6 +348,7 @@ export type Database = {
           adapos_shop_code: string | null
           closing_time: string | null
           created_at: string | null
+          has_staff: boolean
           id: string
           location: string | null
           name: string
@@ -362,6 +363,7 @@ export type Database = {
           adapos_shop_code?: string | null
           closing_time?: string | null
           created_at?: string | null
+          has_staff: boolean
           id?: string
           location?: string | null
           name: string
@@ -376,6 +378,7 @@ export type Database = {
           adapos_shop_code?: string | null
           closing_time?: string | null
           created_at?: string | null
+          has_staff?: boolean
           id?: string
           location?: string | null
           name?: string

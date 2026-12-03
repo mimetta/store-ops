@@ -52,6 +52,20 @@ const UAT_REF = "jgijsurgbciuopicqceo"
 // key: "child.column -> parent". Every one is composition: the child is part
 // of the parent and has no independent meaning.
 const COMPOSITION = {
+  // 114/116. A notification is MAIL addressed to one person: it records no
+  // work and duplicates nothing. Every subject it points at — the leave
+  // request, the drawer count, the delivery — is a row of its own, and 059
+  // already made each of those RESTRICT against the person who created it.
+  // Deleting an account therefore destroys no history by taking its unread
+  // mail with it, and leaving the mail behind would leave rows addressed to
+  // nobody.
+  //
+  // Its SIBLING went the other way: notifications.branch_id is RESTRICT, by
+  // 116, because 007 settled that a branch is reference data. It is absent
+  // from this list for that reason, not by oversight.
+  "notifications.person_id -> profiles":
+    "mail addressed to one person; the rows it points at survive on their own",
+
   // 102. A shop ASSIGNMENT has no meaning without the person — it is not a
   // record of anything that happened, only of who may reach what. When the
   // person goes, it should go. The other half of the key is RESTRICT: a

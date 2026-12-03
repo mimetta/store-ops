@@ -65,7 +65,7 @@ const TABS: { key: Tab; label: string }[] = [
 // anyway, so whatever is sent here is overruled by the trigger.
 const EMPTY_BRANCH = {
   name: "", location: "", active: true, shop_group_code: "",
-  sales_source: "keyed", pos_branch_code: "", closing_time: "",
+  sales_source: "keyed", pos_branch_code: "", closing_time: "", has_staff: true,
 }
 
 function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void }) {
@@ -123,6 +123,7 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
       sales_source: b.sales_source ?? "keyed",
       // `time` comes back as HH:MM:SS; <input type="time"> wants HH:MM.
       closing_time: (b.closing_time as string | null)?.slice(0, 5) ?? "",
+      has_staff: b.has_staff ?? true,
       pos_branch_code: b.pos_branch_code ?? "",
     })
     setDrawerOpen(true)
@@ -160,7 +161,11 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
         sales_source: form.sales_source,
         // Empty means NOT SET, and must be written as null rather than as a
         // guess. A shop's hours are a business fact; see 114.
-        closing_time: form.closing_time.trim() || null,
+        has_staff: form.has_staff,
+        // A shop with nobody in it has no closing time, which is the same
+        // rule 116 applies in SQL. Written in both places deliberately: the
+        // form must not be able to save a pair the migration forbids.
+        closing_time: form.has_staff ? (form.closing_time.trim() || null) : null,
         pos_branch_code: form.sales_source === "adapos"
           ? (form.pos_branch_code.trim() || null) : null,
       }),
@@ -266,9 +271,15 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
                   {/* "Not set" in words, not a dash. A dash reads as "no
                       closing time", which is not a thing a shop can have —
                       what is true is that nobody has told us. */}
-                  {b.closing_time
-                    ? (b.closing_time as string).slice(0, 5)
-                    : <span className="text-amber-70">Not set</span>}
+                  {/* Three states, not two. "Nobody there" is a decision;
+                      "Not set" is an omission; a time is an answer. Showing
+                      a dash for the first two would collapse exactly the
+                      distinction has_staff exists to keep. */}
+                  {!b.has_staff
+                    ? <span className="text-subtle">Nobody there</span>
+                    : b.closing_time
+                      ? (b.closing_time as string).slice(0, 5)
+                      : <span className="text-amber-70">Not set</span>}
                 </td>
                 <td className="px-4 py-3">
                   <span className={`badge border ${b.active ? "bg-good-50 text-good-70 border-sage" : "bg-panel text-muted border-sand"}`}>
@@ -386,6 +397,39 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
 
           {!isOfficeForm && (
           <div>
+            {/* ── IS ANYBODY THERE ───────────────────────────────────────
+                Shelf and pop-up shops mostly have nobody in them. They
+                still take money, and their sales are keyed by somebody
+                centrally — but there is no one AT the shop to be asked for
+                it each evening, so nagging them produces a list nobody can
+                act on.
+
+                A column rather than a rule about the shop's group: the
+                instruction was "Shelf and pop-up shops WITH NO STAFF",
+                which only means something if a shelf shop can have staff.
+                The day one does, this is the switch. */}
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.has_staff}
+                onChange={(e) => setForm({ ...form, has_staff: e.target.checked })}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="font-medium text-ink">Somebody works at this shop</span>
+                <span className="block text-subtle text-xs mt-0.5">
+                  {form.has_staff
+                    ? "It will be asked for the day's figures each evening."
+                    : "No keying reminders. Deliveries still show, because checking "
+                      + "a box in is not keying."}
+                </span>
+              </span>
+            </label>
+          </div>
+          )}
+
+          {!isOfficeForm && form.has_staff && (
+          <div>
             {/* ── WHEN IT CLOSES ─────────────────────────────────────────
                 To-dos appear ONE HOUR before this time, and anything still
                 undone comes back the next morning as a backlog row.
@@ -410,7 +454,8 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
               {form.closing_time
                 ? `To-dos for this shop appear from ${shiftBackAnHour(form.closing_time)}.`
                 : "Not set — to-dos fall back to 16:00, and this shop will keep "
-                  + "asking you for the real time until you give it."}
+                  + "asking for the real time until you give it. Only a shop "
+                  + "with staff is asked."}
             </p>
           </div>
           )}

@@ -595,6 +595,17 @@ begin;
  * BOUNDED: at most 14 days x one shop x 7 item kinds. The backlog cannot
  * grow without limit no matter how long a shop goes unkeyed.
  */
+-- 066: my_todos is now written by TWO migrations (this one and 116), so
+-- re-applying 114 on top of 116 would silently revert the 3-day backlog and
+-- the has_staff rule to this file's 14-day version. The marker was added
+-- AFTER production ran 114 — see the note in 116 — so production's installed
+-- copy carries no marker and this guard is silent there, by 066's design.
+do $g114_my_todos$ begin
+  if to_regprocedure('public.check_function_version(text,text)') is not null then
+    perform public.check_function_version('my_todos', '114');
+  end if;
+end $g114_my_todos$;
+
 create or replace function public.my_todos()
 returns table (
   branch_id   uuid,
@@ -608,6 +619,7 @@ language sql
 stable security definer
 set search_path to 'public', 'pg_temp'
 as $$
+  -- fn-version: 114
   with mine as (
     select b.id, b.name, b.sales_source, b.closing_time
       from public.my_branch_ids() m

@@ -26,6 +26,15 @@ export interface RetailBranch {
    * the fallback is used and the shop raises a to-do asking for the real one.
    */
   closing_time: string | null
+  /**
+   * 116. Is anybody AT this shop to key the day? False suppresses every
+   * keying to-do and the request for a closing time.
+   *
+   * NOT the same question as "does anybody have this shop in profiles" —
+   * Ecotopia and Gaysorn are staffed and have nobody assigned. A roster
+   * count would have silenced both.
+   */
+  has_staff: boolean
   store_type: string | null
   created_at: string
 }

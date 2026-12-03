@@ -216,6 +216,14 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('116', '116', 'schema', 'real closing times, shops with nobody in them',
+    exists (select 1 from information_schema.columns
+             where table_schema='public' and table_name='branches'
+               and column_name='has_staff')
+    -- The column alone is not the migration: the TIMES are the data half,
+    -- and a shop with staff and no time means only half of it ran.
+    and (select closing_time = time '19:00' from branches where name = 'Song Wat')
+    and not exists (select 1 from branches where has_staff and closing_time is null)),
   ('115', '115', 'schema', 'a supervisor approves leave at their own shop',
     exists (select 1 from role_capabilities
              where role = 'supervisor' and capability = 'leave.approve')

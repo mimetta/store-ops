@@ -161,14 +161,88 @@ try {
   ok("and sees nothing for a shop that is not theirs", other.length === 0,
      `${supTodos?.length ?? 0} to-do(s), ${other.length} elsewhere`)
 
+  // ══════════════════════════════════════════════════════════════════════
+  // 116: a shop with nobody in it is never asked for anything
+  // ══════════════════════════════════════════════════════════════════════
+  console.log("\n── shops with nobody in them ────────────────────────────────")
+  const admin = await signIn("admin@storeops-uat.invalid")
+
+  // ── THE CONTROL, and it caught a real bug ────────────────────────────
+  // The admin has NO shop assigned, so my_branch_ids() is empty for them
+  // and every keying to-do is legitimately absent. An earlier version of
+  // this probe asserted "no unstaffed shop is nagged" against that empty
+  // list and passed — vacuously, proving nothing. 116 moved the
+  // closing-time to-do onto can_access_branch for exactly this reason:
+  // on production every profile is branchless, so scoped to my_branch_ids
+  // it would have reached nobody at all.
+  //
+  // So: take a time away from a STAFFED shop and require the admin to see
+  // it. Put it back in a finally.
+  const { rows: [victim] } = await db.query(
+    `select id, name, closing_time from branches
+      where active and has_staff and closing_time is not null order by name limit 1`)
+  let sawIt = false, listSize = 0
+  try {
+    await db.query(`update branches set closing_time = null where id = $1`, [victim.id])
+    const { data: t } = await admin.sb.rpc("my_todos")
+    listSize = (t ?? []).length
+    sawIt = (t ?? []).some(
+      (x) => x.kind === "closing_time_not_set" && x.branch_id === victim.id)
+  } finally {
+    await db.query(`update branches set closing_time = $2 where id = $1`,
+      [victim.id, victim.closing_time])
+  }
+  ok("an admin with NO shop still hears a shop needs a closing time", sawIt,
+     `${victim.name}; ${listSize} to-do(s) in their list`)
+  const { rows: [restored] } = await db.query(
+    `select closing_time::text c from branches where id = $1`, [victim.id])
+  ok("…and the probe put the time back", restored.c === victim.closing_time,
+     `${victim.name} ${restored.c}`)
+
+  const { data: allTodos } = await admin.sb.rpc("my_todos")
+
+  const { rows: empties } = await db.query(
+    `select id, name from branches where active and not has_staff order by name`)
+  const emptyIds = new Set(empties.map((b) => b.id))
+
+  ok("there ARE unstaffed shops, so this is not vacuous", empties.length > 0,
+     `${empties.length}: ${empties.map((b) => b.name).join(", ").slice(0, 60)}…`)
+
+  const KEYING = ["sales_file", "keyed_day", "bills_by_country", "cash_count", "traffic"]
+  const nagged = (allTodos ?? []).filter(
+    (t) => emptyIds.has(t.branch_id) && KEYING.includes(t.kind))
+  ok("…and not one of them is asked to key anything", nagged.length === 0,
+     nagged.length ? nagged.map((t) => `${t.branch_name}/${t.kind}`).join(", ") : "none")
+
+  // The other half of the rule, and the reason has_staff is a column rather
+  // than `closing_time is null`: an unstaffed shop must not nag for a
+  // closing time either, while a STAFFED one without a time still must.
+  const asking = (allTodos ?? []).filter((t) => t.kind === "closing_time_not_set")
+  const { rows: [staffedNoTime] } = await db.query(
+    `select count(*)::int n from branches where active and has_staff and closing_time is null`)
+  ok("no unstaffed shop asks for a closing time",
+     !asking.some((t) => emptyIds.has(t.branch_id)),
+     `${empties.length} unstaffed, ${asking.length} asking`)
+  ok("…and the number asking is exactly the staffed ones with no time",
+     asking.length === staffedNoTime.n, `${asking.length} vs ${staffedNoTime.n}`)
+
+  // The backlog is three days now. Asserted as a DATE range rather than a
+  // count, because a count is also small when the query is broken.
+  const dated = (allTodos ?? []).filter((t) => t.for_date)
+  if (dated.length) {
+    const { rows: [bd] } = await db.query(`select business_today()::text t`)
+    const oldest = dated.map((t) => t.for_date).sort()[0]
+    const span = Math.round((Date.parse(bd.t) - Date.parse(oldest)) / 86400000)
+    ok("nothing older than three days is carried", span <= 2,
+       `oldest ${oldest}, today ${bd.t} — ${span} day(s) back`)
+  }
+
   // ── the closing-time to-do: a guess that announces itself ──────────────
-  const { data: adminTodos } = await sup.sb.rpc("my_todos")
-  const unset = adminTodos?.filter((t) => t.kind === "closing_time_not_set") ?? []
-  const { rows: [noTime] } = await db.query(
-    `select count(*)::int n from branches where active and closing_time is null`)
-  console.log(`  NOTE | ${noTime.n} shop(s) have no closing time. A supervisor holds`)
-  console.log(`       | no \`settings\`, so they raise ${unset.length} of those to-dos — it goes`)
-  console.log( "       | to whoever can actually fix it.")
+  const { rows: [times] } = await db.query(
+    `select string_agg(name || ' ' || to_char(closing_time, 'HH24:MI'), ', '
+              order by name) t from branches where active and has_staff`)
+  console.log(`  NOTE | staffed shops: ${times.t}`)
+  console.log( "       | Every other active shop has nobody in it and is asked for nothing.")
 
 } finally {
   await db.end()

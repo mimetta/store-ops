@@ -69,9 +69,10 @@ export const EMPTY_INBOX: Inbox = { todos: [], events: [], badge: 0, failed: fal
  * project has shipped that confusion four times — an empty list is a
  * question, not a pass.
  *
- * rows: bounded — my_todos() caps its backlog at 14 days x one shop x 7
- * kinds, and my_notifications() ages out at 90 days. Declared in
- * check-unpaged-reads' RPC map.
+ * rows: bounded — my_todos() caps its backlog at 3 days x one STAFFED shop
+ * x 6 kinds (116 cut it from 14; a shop unkeyed for a fortnight produced 55
+ * rows in one list), and my_notifications() ages out at 90 days. Declared
+ * in check-unpaged-reads' RPC map.
  */
 export async function readInbox(sb: SupabaseClient): Promise<Inbox> {
   const [todoRes, eventRes] = await Promise.all([
