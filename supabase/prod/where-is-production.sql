@@ -214,6 +214,10 @@ with artefact(seq, migration, kind, what, present) as (values
   -- Detected from the CHECK's own text, which is the only catalogue trace
   -- a widened constraint leaves. A row holding source='adapos' would be a
   -- fact about today's data, not about whether the migration ran.
+  -- A LABEL change, which is data — but unlike most data it leaves a
+  -- detectable trace, because the label is in a row this query can read.
+  ('113', '113', 'data',   'the shop groups read as asked',
+    (select label = 'Owned store' from shop_groups where code = 'owned')),
   ('112', '112', 'data',   'the six places that are now also shops', null),
   ('111', '111', 'schema', 'shop groups, open periods, one sales source',
     to_regclass('public.shop_groups') is not null

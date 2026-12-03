@@ -14,6 +14,8 @@ export interface RetailBranch {
   location: string | null
   active: boolean
   /** own_store | consignment | popup | office — see lib/branches.ts */
+  /** 111: the group decides store_type. NULL only for an office. */
+  shop_group_code: string | null
   store_type: string | null
   created_at: string
 }

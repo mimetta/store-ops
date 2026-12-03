@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client"
 import { readAll } from "@/lib/supabase/read-all"
 import { parseCsvRows } from "@/lib/csv"
 import { findUnitProblems, unitProblemMessage, priceFromCell } from "@/lib/product-import"
-import { SHOP_STORE_TYPES, ALL_STORE_TYPES, STORE_TYPE_LABELS, type StoreType } from "@/lib/branches"
+import { SHOP_STORE_TYPES } from "@/lib/branches"
 import { useProfile } from "@/lib/hooks"
 import { can } from "@/lib/permissions"
 import PageHeader from "@/components/retail/PageHeader"
@@ -45,10 +45,11 @@ const TABS: { key: Tab; label: string }[] = [
 // store-type: a DEFAULT for a new shop's form, not a branch — the person
 // picks the real one before saving, and 111 made the shop GROUP decide it
 // anyway, so whatever is sent here is overruled by the trigger.
-const EMPTY_BRANCH = { name: "", location: "", active: true, store_type: "own_store" as StoreType }
+const EMPTY_BRANCH = { name: "", location: "", active: true, shop_group_code: "" }
 
 function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void }) {
   const supabase = createClient()
+  const [shopGroups, setShopGroups] = useState<{ code: string; label: string }[]>([])
   const [branches, setBranches] = useState<RetailBranch[]>([])
   const [loading, setLoading] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -58,22 +59,51 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { data } = await supabase.from("branches").select("*").order("name")
+    // rows: bounded — one row per shop, and the groups, which are four.
+    const [{ data }, { data: groups }] = await Promise.all([
+      supabase.from("branches").select("*").order("name"),
+      supabase.from("shop_groups").select("code, label")
+        .eq("active", true).order("sort_order"),
+    ])
     setBranches((data ?? []) as RetailBranch[])
+    setShopGroups((groups ?? []) as { code: string; label: string }[])
     setLoading(false)
   }, [])
 
   useEffect(() => { load() }, [load])
 
   function openAdd() { setEditing(null); setForm(EMPTY_BRANCH); setDrawerOpen(true) }
-  // store-type: a fallback for a row with none — an office, or a shop
-  // added before 008. Not a branch on the value; the group decides it.
-  function openEdit(b: RetailBranch) { setEditing(b); setForm({ name: b.name, location: b.location ?? "", active: b.active, store_type: (b.store_type ?? "own_store") as StoreType }); setDrawerOpen(true) }
+  // store-type: a row with no group is an office — the only kind that has
+  // none. Shown as such rather than defaulted to a shop type it is not.
+  function openEdit(b: RetailBranch) {
+    setEditing(b)
+    setForm({
+      name: b.name, location: b.location ?? "", active: b.active,
+      shop_group_code: b.shop_group_code ?? (b.store_type === "office" ? "__office" : ""),
+    })
+    setDrawerOpen(true)
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
-    const payload = { name: form.name, location: form.location || null, active: form.active, store_type: form.store_type }
+    // store-type: `office` is named and the other three are NOT, on
+    // purpose — they come from the GROUP via 111's trigger and must not be
+    // sent. An office is the one row with no group, so it is the only
+    // place store_type is written directly.
+    // The GROUP is sent; `store_type` is NOT, because 111's trigger derives
+    // it and sending one would be a value the database overrules. An office
+    // is the one row with no group, and it is the only place store_type is
+    // written directly — there is no group that means "not a shop".
+    const isOffice = form.shop_group_code === "__office"
+    const payload = {
+      name: form.name,
+      location: form.location || null,
+      active: form.active,
+      shop_group_code: isOffice ? null : form.shop_group_code,
+      // store-type: see above — office only, the other three come from the group.
+      ...(isOffice ? { store_type: "office" } : {}),
+    }
     const { error } = editing
       ? await supabase.from("branches").update(payload).eq("id", editing.id)
       : await supabase.from("branches").insert(payload)
@@ -104,15 +134,26 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
           <thead><tr className="border-b border-sand">
             <th className="text-left px-4 py-3 text-muted font-medium">Name</th>
             <th className="text-left px-4 py-3 text-muted font-medium">Location</th>
+            <th className="text-left px-4 py-3 text-muted font-medium">Group</th>
             <th className="text-left px-4 py-3 text-muted font-medium">Status</th>
             <th className="px-4 py-3" />
           </tr></thead>
           <tbody>
-            {loading ? <tr><td colSpan={4} className="px-4 py-10 text-center text-subtle">Loading…</td></tr>
+            {loading ? <tr><td colSpan={5} className="px-4 py-10 text-center text-subtle">Loading…</td></tr>
               : branches.map((b) => (
               <tr key={b.id} className="border-b border-sand hover:bg-panel transition-colors">
                 <td className="px-4 py-3 text-ink font-medium">{b.name}</td>
+                {/* store-type: `office` is the only value named, because it
+                    is the only kind with no group to look up. The three
+                    shop types never appear — the group's label is what a
+                    person reads, and it is finer: consignment covers both
+                    Corner and Shelf. */}
                 <td className="px-4 py-3 text-muted">{b.location ?? "—"}</td>
+                <td className="px-4 py-3 text-muted">
+                  {/* store-type: office only; the group's label covers the rest. */}
+                  {shopGroups.find((g) => g.code === b.shop_group_code)?.label
+                    ?? (b.store_type === "office" ? "Not a shop (office)" : "—")}
+                </td>
                 <td className="px-4 py-3">
                   <span className={`badge border ${b.active ? "bg-good-50 text-good-70 border-sage" : "bg-panel text-muted border-sand"}`}>
                     {b.active ? "Active" : "Inactive"}
@@ -142,19 +183,34 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
             <input type="text" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="e.g. Siam" className="input-field" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-muted mb-1.5">Store type *</label>
+            {/* The GROUP, not store_type.
+                111 made the group the one source and the type follow from
+                it by trigger, so a store_type picker here would be a
+                control whose value is overruled on save — the worst kind,
+                because it looks like it worked.
+                The options come from `shop_groups`, so an admin adding a
+                group sees it here without a deploy. */}
+            <label className="block text-sm font-medium text-muted mb-1.5">Shop group *</label>
             <select
               required
-              value={form.store_type}
-              onChange={(e) => setForm({ ...form, store_type: e.target.value as StoreType })}
+              value={form.shop_group_code}
+              onChange={(e) => setForm({ ...form, shop_group_code: e.target.value })}
               className="input-field"
             >
-              {ALL_STORE_TYPES.map((t) => (
-                <option key={t} value={t}>{STORE_TYPE_LABELS[t]}</option>
+              <option value="">Choose a group…</option>
+              {shopGroups.map((g) => (
+                <option key={g.code} value={g.code}>{g.label}</option>
               ))}
+              {/* An office is not a shop and has no group. Kept as an
+                  explicit choice rather than a blank, so "this is not a
+                  shop" is something somebody says rather than omits. */}
+              <option value="__office">Not a shop (office)</option>
             </select>
             <p className="text-subtle text-xs mt-1.5">
-              Offices are excluded from shop pickers and cannot carry a monthly goal.
+              The group decides how the shop is treated — an Owned store is
+              ours, a Corner, Shelf or Pop-up is somebody else&rsquo;s floor.
+              An office is excluded from shop pickers and cannot carry a
+              monthly goal.
             </p>
           </div>
           <div className="flex items-center gap-3">

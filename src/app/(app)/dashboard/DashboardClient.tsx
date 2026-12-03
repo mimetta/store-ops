@@ -18,7 +18,9 @@ export interface Metrics {
 export interface BranchMetrics extends Metrics {
   branchId: string
   name: string
-  storeType: string
+  /** What a person reads — the GROUP label, never store_type. */
+  shopGroup: string
+  shopGroupOrder: number
   posFed: boolean
   salesValueAvailable: boolean
   /** The monthly target, pro-rated to the window. NULL when none is set. */
@@ -45,9 +47,11 @@ const fmtDay = (iso: string) => {
 const baht = (n: number) => "฿" + Math.round(n).toLocaleString("en-GB")
 const num = (n: number) => Math.round(n).toLocaleString("en-GB")
 
-const STORE_TYPE_LABEL: Record<string, string> = {
-  own_store: "Own stores", consignment: "Consignment", popup: "Pop-ups",
-}
+// The second label map that used to live here is GONE. It said "Own
+// stores" and "Pop-ups" where src/lib/branches.ts said "Own store" and
+// "Pop-up", which is two answers to one question — and neither was the
+// word the business uses. The GROUP carries the label now, from the
+// database, so there is one place and it is the one an admin edits.
 
 /** Commission tiers — the bar colour has to mean the same thing as the payslip. */
 function tierClass(pct: number) {
@@ -191,7 +195,7 @@ export default function DashboardClient({
   const spanDays = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1
 
   const byType = byBranch.reduce<Record<string, BranchMetrics[]>>((a, b) => {
-    (a[b.storeType] ??= []).push(b); return a
+    (a[b.shopGroup] ??= []).push(b); return a
   }, {})
 
   const visibleProducts = topProducts
@@ -307,7 +311,7 @@ export default function DashboardClient({
               return (
                 <div key={type} className="border-t border-sand py-3">
                   <div className="flex items-baseline gap-2 mb-2 flex-wrap">
-                    <span className="font-medium text-ink flex-1 min-w-0">{STORE_TYPE_LABEL[type] ?? type}</span>
+                    <span className="font-medium text-ink flex-1 min-w-0">{type}</span>
                     <span className="text-xs text-muted">{list.length}</span>
                     <span className="num-c font-medium">{baht(t.s)}</span>
                   </div>
@@ -370,7 +374,7 @@ export default function DashboardClient({
                     >
                       <span aria-hidden="true" className="text-subtle">{isOpen ? "▾" : "▸"}</span>
                       <span className="font-medium text-ink flex-1 min-w-0 truncate">{b.name}</span>
-                      <span className="text-xs text-muted">{STORE_TYPE_LABEL[b.storeType] ?? b.storeType}</span>
+                      <span className="text-xs text-muted">{b.shopGroup}</span>
                       <span className="num-c font-medium">{num(b.units)}</span>
                     </button>
                     {isOpen && (

@@ -89,13 +89,16 @@ export default async function DashboardPage({
   // no traffic and no goal, so it would be a column of dashes.
   const { data: branchRows } = await supabase
     .from("branches")
-    .select("id, name, store_type")
+    .select("id, name, store_type, shop_group_code, shop_groups(label, sort_order)")
     .eq("active", true)
     // store-type: the same three SHOPS as above, same reason — an office
     // has nothing to put on this screen.
     .in("store_type", ["own_store", "consignment", "popup"])
     .order("name")
-  const branches = ((branchRows ?? []) as { id: string; name: string; store_type: string }[])
+  const branches = ((branchRows ?? []) as unknown as {
+    id: string; name: string; store_type: string
+    shop_groups: { label: string; sort_order: number } | null
+  }[])
     .filter((b) => seesAll || b.id === profile?.branch_id)
 
   const scopedIds = branches.map((b) => b.id)
@@ -146,7 +149,13 @@ export default async function DashboardPage({
       return {
         branchId: b.id,
         name: b.name,
-        storeType: b.store_type,
+        // The GROUP is what a person reads — "Owned store", "Corner",
+        // "Shelf", "Pop-up (Event)". `store_type` is the database's
+        // coarser word and never reaches the screen: consignment covers
+        // both Corner and Shelf, so showing it would be less true as well
+        // as less readable.
+        shopGroup: b.shop_groups?.label ?? "No group",
+        shopGroupOrder: b.shop_groups?.sort_order ?? 99,
         posFed: rows[0]?.pos_fed ?? false,
         salesValueAvailable: rows[0]?.sales_value_available ?? false,
         ...total(rows),
