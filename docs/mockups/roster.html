@@ -1,0 +1,141 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Tinos:ital@1&display=swap">
+<style>
+:root{--green:#2C4A44;--cream:#FEFFE9;--white:#fff;--beige:#DFD5BC;--w2:#F5F2EB;--w3:#EDE8DA;
+--ink:#1E1E1E;--w9:#6B6659;--w8:#7A7465;--brown-t:#776146;--sage:#E0EBE7;--olive-t:#E9EDD1;
+--olive:#5E6830;--terra:#964834;--terra-t:#F7ECE9;--lime:#CDF765;--on-g:#BFC9B8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Montserrat,sans-serif;font-size:13px;color:var(--ink);background:#d8d4c8;padding:24px;display:flex;gap:28px;align-items:flex-start}
+.title{font-family:Tinos,serif;font-style:italic}
+.cap{font-size:11px;color:#555;margin-bottom:6px;font-weight:500;letter-spacing:.04em;text-transform:uppercase}
+/* ---------- desktop ---------- */
+.desk{width:1040px;background:var(--cream);border-radius:10px;overflow:hidden;box-shadow:0 2px 14px #0002}
+.top{background:var(--white);border-bottom:1px solid var(--beige);padding:12px 18px;display:flex;justify-content:space-between;align-items:center}
+.lock{font-size:17px}.lock b{font-weight:300}.lock i{font-family:Tinos,serif}
+.body{display:flex}
+.rail{width:190px;background:var(--green);color:var(--on-g);padding:12px 10px;min-height:560px}
+.rail .on{background:var(--sage);color:var(--green);font-weight:500}
+.rail div{padding:8px 11px;border-radius:7px;margin-bottom:2px;font-size:12.5px}
+.rail .sec{color:#A6B8AD;font-size:10px;letter-spacing:.09em;margin:12px 0 4px;padding-left:11px}
+.main{flex:1;padding:18px 20px}
+h1{font-family:Tinos,serif;font-style:italic;font-weight:400;font-size:24px;margin-bottom:14px}
+.tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--beige)}
+.tabs span{padding:7px 13px;font-size:12.5px;color:var(--w9);border-bottom:2px solid transparent}
+.tabs .on{color:var(--green);border-bottom-color:var(--green);font-weight:500}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.pill{border:1px solid var(--beige);border-radius:99px;padding:5px 12px;font-size:12px;background:var(--white)}
+.pill.on{background:var(--green);color:var(--cream);border-color:var(--green)}
+.seg{display:flex;border:1px solid var(--beige);border-radius:99px;overflow:hidden;background:var(--white)}
+.seg span{padding:5px 12px;font-size:12px;color:var(--w9)}.seg .on{background:var(--green);color:var(--cream)}
+table{width:100%;border-collapse:collapse;background:var(--white);border:1px solid var(--beige);border-radius:9px;overflow:hidden}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--brown-t);text-align:center;padding:8px 4px;border-bottom:1px solid var(--w3);font-weight:500}
+th.n,td.n{text-align:left;padding-left:12px;width:150px}
+td{padding:5px 4px;border-bottom:1px solid var(--w3);text-align:center;font-size:11.5px}
+.sh{display:block;border-radius:5px;padding:3px 2px;font-size:10.5px;line-height:1.25}
+.sw{background:var(--sage);color:var(--green)}
+.sn{background:var(--olive-t);color:var(--olive)}
+.so{background:var(--terra-t);color:var(--terra)}
+.sg{background:var(--w2);color:var(--w8)}
+.shopdot{display:inline-block;width:6px;height:6px;border-radius:99px;margin-right:4px;vertical-align:middle}
+.note{font-size:11px;color:var(--w9);margin-top:9px}
+.key{display:flex;gap:14px;font-size:11px;color:var(--w9);margin-top:10px;align-items:center;flex-wrap:wrap}
+/* ---------- phone ---------- */
+.ph{width:380px;background:var(--cream);border-radius:28px;overflow:hidden;box-shadow:0 2px 14px #0002;border:7px solid #1a1a1a}
+.ph .top{padding:10px 14px}
+.ph .m{padding:14px}
+.ph h1{font-size:20px;margin-bottom:10px}
+.card{background:var(--white);border:1px solid var(--beige);border-radius:9px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--w3)}
+.row:last-child{border:0}
+.d{font-size:11px;color:var(--w9);width:52px;flex:none}
+.d b{display:block;color:var(--ink);font-size:14px;font-weight:500}
+.tb{display:flex;background:var(--white);border-top:1px solid var(--beige);padding:7px 0 9px}
+.tb div{flex:1;text-align:center;font-size:9.5px;color:var(--w9)}
+.tb .on{color:var(--green);font-weight:600}
+.tb i{display:block;font-size:15px;font-style:normal;margin-bottom:2px}
+.hdr{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--brown-t);margin:14px 0 6px;font-weight:500}
+</style></head><body>
+
+<div>
+<div class="cap">Desktop — Roster, a manager covering three shops</div>
+<div class="desk">
+  <div class="top"><span class="lock"><b>kind</b><i>folks</i> <span style="color:#999">/</span> <span style="color:#6B6659;font-size:14px">Store Ops</span></span><span style="font-size:12px;color:#6B6659">Manop</span></div>
+  <div class="body">
+    <div class="rail">
+      <div>Overview</div><div>Notifications</div>
+      <div class="sec">MANAGEMENT</div>
+      <div class="on">Roster</div><div>People</div><div>Overtime</div><div>Commission</div><div>Training</div>
+    </div>
+    <div class="main">
+      <h1>Roster</h1>
+      <div class="tabs"><span class="on">Plan</span><span>Leave&nbsp;·&nbsp;2</span><span>Swaps&nbsp;·&nbsp;1</span><span>Coverage</span></div>
+      <div class="bar">
+        <span class="seg"><span>Day</span><span class="on">Week</span><span>Month</span></span>
+        <span style="font-size:12px;color:#6B6659">30 Nov – 6 Dec</span>
+        <span style="flex:1"></span>
+        <span class="pill on">All my shops</span><span class="pill">Song Wat</span><span class="pill">Talat Noi</span><span class="pill">Siam Discovery</span>
+      </div>
+      <table>
+        <tr><th class="n">Person</th><th>Mon 30</th><th>Tue 1</th><th>Wed 2</th><th>Thu 3</th><th>Fri 4</th><th>Sat 5</th><th>Sun 6</th></tr>
+        <tr><td class="n"><span class="shopdot" style="background:#2C4A44"></span>Som <span style="color:#7A7465;font-size:10px">· 2 shops</span></td>
+          <td><span class="sh sw">Song Wat<br>10–19</span></td>
+          <td><span class="sh sw">Song Wat<br>10–19</span></td>
+          <td><span class="sh sn">Talat Noi<br>12–20</span></td>
+          <td><span class="sh sn">Talat Noi<br>12–20</span></td>
+          <td><span class="sh sw">Song Wat<br>10–19</span></td>
+          <td><span class="sh sg">off</span></td><td><span class="sh sg">off</span></td></tr>
+        <tr><td class="n"><span class="shopdot" style="background:#2C4A44"></span>Nok</td>
+          <td><span class="sh sw">Song Wat<br>12–21</span></td><td><span class="sh sg">off</span></td>
+          <td><span class="sh sw">Song Wat<br>12–21</span></td><td><span class="sh sw">Song Wat<br>12–21</span></td>
+          <td><span class="sh so">leave</span></td><td><span class="sh sw">Song Wat<br>12–21</span></td><td><span class="sh sw">Song Wat<br>10–19</span></td></tr>
+        <tr><td class="n"><span class="shopdot" style="background:#C1CC7C"></span>Ploy <span style="color:#7A7465;font-size:10px">· 3 shops</span></td>
+          <td><span class="sh sn">Talat Noi<br>10–19</span></td>
+          <td><span class="sh" style="background:#F0EBE6;color:#776146">Siam Disc.<br>11–20</span></td>
+          <td><span class="sh sg">off</span></td>
+          <td><span class="sh sn">Talat Noi<br>10–19</span></td>
+          <td><span class="sh" style="background:#F0EBE6;color:#776146">Siam Disc.<br>11–20</span></td>
+          <td><span class="sh sn">Talat Noi<br>10–19</span></td><td><span class="sh sg">off</span></td></tr>
+        <tr style="background:#FAF8F3"><td class="n" style="color:#964834">⚠ Siam Discovery</td>
+          <td colspan="7" style="text-align:left;padding-left:12px;color:#964834;font-size:11px">nobody rostered Mon, Wed, Thu, Sat, Sun — the shop is open 7 days</td></tr>
+      </table>
+      <div class="key">
+        <span><span class="shopdot" style="background:#2C4A44"></span>Song Wat</span>
+        <span><span class="shopdot" style="background:#C1CC7C"></span>Talat Noi</span>
+        <span><span class="shopdot" style="background:#9F8361"></span>Siam Discovery</span>
+        <span style="margin-left:auto">draft · not published</span>
+      </div>
+      <div class="note">One grid, every shop this person covers. The shop is on the shift, not in a picker — a KA at two shops has one week, not two.</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div>
+<div class="cap">Phone — a KA who works at two shops</div>
+<div class="ph">
+  <div class="top"><span class="lock" style="font-size:15px"><b>kind</b><i>folks</i> <span style="color:#999">/</span> <span style="color:#6B6659;font-size:12px">Store Ops</span></span><span style="font-size:11px;color:#6B6659">Som</span></div>
+  <div class="m">
+    <h1>Roster</h1>
+    <div class="tabs" style="margin-bottom:10px"><span class="on">My shifts</span><span>My shop</span><span>Leave</span></div>
+    <div class="hdr">This week</div>
+    <div class="card" style="padding:4px 12px">
+      <div class="row"><span class="d">Mon<b>30</b></span><span style="flex:1"><span class="sh sw" style="display:inline-block;padding:4px 9px">Song Wat · 10–19</span></span></div>
+      <div class="row"><span class="d">Tue<b>1</b></span><span style="flex:1"><span class="sh sw" style="display:inline-block;padding:4px 9px">Song Wat · 10–19</span></span></div>
+      <div class="row" style="background:#FAF8F3"><span class="d">Wed<b>2</b></span><span style="flex:1"><span class="sh sn" style="display:inline-block;padding:4px 9px">Talat Noi · 12–20</span><br><span style="font-size:10.5px;color:#964834">different shop from yesterday</span></span></div>
+      <div class="row"><span class="d">Thu<b>3</b></span><span style="flex:1"><span class="sh sn" style="display:inline-block;padding:4px 9px">Talat Noi · 12–20</span></span></div>
+      <div class="row"><span class="d">Fri<b>4</b></span><span style="flex:1"><span class="sh sw" style="display:inline-block;padding:4px 9px">Song Wat · 10–19</span></span></div>
+      <div class="row"><span class="d">Sat<b>5</b></span><span style="flex:1;color:#7A7465">off</span></div>
+      <div class="row"><span class="d">Sun<b>6</b></span><span style="flex:1;color:#7A7465">off</span></div>
+    </div>
+    <div class="hdr">Waiting on you</div>
+    <div class="card" style="padding:10px 12px">
+      <div style="font-size:12px">Nok asked to swap <b>Fri 4 Dec</b><br><span style="color:#6B6659;font-size:11px">Song Wat 10–19 ⇄ her Sat 12–21</span></div>
+      <div style="margin-top:9px;display:flex;gap:7px"><span class="pill on" style="font-size:11.5px">Accept</span><span class="pill" style="font-size:11.5px">Decline</span></div>
+    </div>
+    <div class="hdr">Next week</div>
+    <div class="card" style="padding:10px 12px;color:#7A7465;font-size:12px">Not published yet. You will be told when it is.</div>
+  </div>
+  <div class="tb"><div class="on"><i>▦</i>Overview</div><div><i>▤</i>Roster</div><div><i>◔</i>Notifications</div><div><i>▭</i>Feedback</div><div><i>≡</i>More</div></div>
+</div>
+</div>
+</body></html>
