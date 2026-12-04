@@ -114,7 +114,7 @@ export function ThreeWay({
           className={`px-3 min-h-[38px] text-[13px] border-r border-sand last:border-r-0
                       ${value === o.value
                         ? "bg-panel text-brown font-medium"
-                        : "bg-white text-ink hover:bg-panel/50"}`}
+                        : "bg-surface text-ink hover:bg-panel/50"}`}
         >
           {o.label}
         </button>

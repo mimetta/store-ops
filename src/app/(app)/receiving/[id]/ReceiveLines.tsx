@@ -343,7 +343,7 @@ export default function ReceiveLines({
                   disabled={done}
                   onChange={(ev) => set(l.lineId, { reason: ev.target.value })}
                   aria-label={`Reason for the difference on ${l.name}`}
-                  className="input-field mb-2 bg-white"
+                  className="input-field mb-2 bg-surface"
                 >
                   <option value="">Choose a reason</option>
                   {reasons.map((r) => (
@@ -356,7 +356,7 @@ export default function ReceiveLines({
                   onChange={(ev) => set(l.lineId, { note: ev.target.value })}
                   placeholder="Note for logistics (optional)"
                   aria-label={`Note for logistics about ${l.name}`}
-                  className="input-field bg-white"
+                  className="input-field bg-surface"
                 />
               </div>
             )}

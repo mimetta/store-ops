@@ -52,7 +52,7 @@ function addMonths(iso: string, n: number) {
 
 /** Colour per shift, so a grid reads at a glance rather than being studied. */
 function shiftStyle(a: Assignment | undefined, templates: Template[]) {
-  if (!a) return { bg: "bg-white", text: "text-subtle", label: "—" }
+  if (!a) return { bg: "bg-surface", text: "text-subtle", label: "—" }
   if (a.shift === "off") return { bg: "bg-panel", text: "text-muted", label: "Off" }
   if (a.shift === "leave") return { bg: "bg-amber-50", text: "text-amber-70", label: "Leave" }
   const t = templates.find((x) => x.id === a.templateId)
@@ -141,11 +141,11 @@ export default function ShiftsClient({
         <h1 className="text-[22px] font-medium mr-auto">Roster</h1>
 
         {isManager && (
-          <div className="flex items-center gap-1 rounded-full border border-sand bg-white p-0.5">
+          <div className="flex items-center gap-1 rounded-full border border-sand bg-surface p-0.5">
             {(["roster", "coverage"] as const).map((t) => (
               <button key={t} onClick={() => go({ tab: t })} aria-pressed={tab === t}
                       className={`px-2.5 min-h-[34px] rounded-full text-xs capitalize transition-colors
-                                  ${tab === t ? "bg-brown text-white" : "text-muted"}`}>
+                                  ${tab === t ? "bg-brown text-on-brand" : "text-muted"}`}>
                 {t}
               </button>
             ))}
@@ -153,11 +153,11 @@ export default function ShiftsClient({
         )}
 
         {tab === "roster" && (
-          <div className="flex items-center gap-1 rounded-full border border-sand bg-white p-0.5">
+          <div className="flex items-center gap-1 rounded-full border border-sand bg-surface p-0.5">
             {(["week", "month"] as const).map((v) => (
               <button key={v} onClick={() => go({ view: v })} aria-pressed={view === v}
                       className={`px-2.5 min-h-[34px] rounded-full text-xs capitalize transition-colors
-                                  ${view === v ? "bg-brown text-white" : "text-muted"}`}>
+                                  ${view === v ? "bg-brown text-on-brand" : "text-muted"}`}>
                 {v}
               </button>
             ))}
@@ -212,7 +212,7 @@ export default function ShiftsClient({
           {/* Conflicts, all at once. Interrupting a rearrangement to flag a
               gap the manager was about to fill is noise. */}
           {conflicts.length > 0 && (
-            <div className="rounded-lg bg-white border border-amber-60 p-2.5 mb-2">
+            <div className="rounded-lg bg-surface border border-amber-60 p-2.5 mb-2">
               <p className="text-[12px] font-medium text-ink m-0 mb-1.5">
                 {conflicts.length} thing{conflicts.length === 1 ? "" : "s"} to look at —
                 none of them stop you publishing
@@ -311,7 +311,7 @@ export default function ShiftsClient({
               <table className="text-[12px]" style={{ minWidth: `${160 + coverage[0].days.length * 26}px` }}>
                 <thead>
                   <tr className="text-muted">
-                    <th className="text-left py-1.5 pr-2 font-medium sticky left-0 bg-white min-w-[130px]">Shop</th>
+                    <th className="text-left py-1.5 pr-2 font-medium sticky left-0 bg-surface min-w-[130px]">Shop</th>
                     {coverage[0].days.map((d) => (
                       <th key={d.date}
                           className={`font-medium w-[26px] text-center ${holidays[d.date] ? "text-danger-70" : isWeekend(d.date) ? "text-subtle" : ""}`}
@@ -327,7 +327,7 @@ export default function ShiftsClient({
                     const gaps = c.days.filter((d) => d.onShift === 0).length
                     return (
                       <tr key={c.branchId} className="border-t border-sand">
-                        <td className="py-1.5 pr-2 sticky left-0 bg-white">
+                        <td className="py-1.5 pr-2 sticky left-0 bg-surface">
                           <span className="font-medium block truncate max-w-[130px]">{c.branchName}</span>
                         </td>
                         {c.days.map((d) => (
@@ -390,11 +390,11 @@ export default function ShiftsClient({
         ) : (
           <>
             {view === "month" && (
-              <div className="flex items-center gap-1 rounded-full border border-sand bg-white p-0.5 mb-3 w-fit">
+              <div className="flex items-center gap-1 rounded-full border border-sand bg-surface p-0.5 mb-3 w-fit">
                 {(["calendar", "person"] as const).map((m) => (
                   <button key={m} onClick={() => setMonthSub(m)} aria-pressed={monthSub === m}
                           className={`px-2.5 min-h-[34px] rounded-full text-xs capitalize transition-colors
-                                      ${monthSub === m ? "bg-brown text-white" : "text-muted"}`}>
+                                      ${monthSub === m ? "bg-brown text-on-brand" : "text-muted"}`}>
                     {m === "person" ? "By person" : "Calendar"}
                   </button>
                 ))}
@@ -428,8 +428,8 @@ export default function ShiftsClient({
                     onClick={() => setMineOnly((v) => !v)}
                     aria-pressed={mineOnly}
                     className={`min-h-[34px] px-3 rounded-full border text-xs transition-colors
-                                ${mineOnly ? "bg-brown text-white border-brown"
-                                           : "bg-white text-muted border-sand"}`}
+                                ${mineOnly ? "bg-brown text-on-brand border-brown"
+                                           : "bg-surface text-muted border-sand"}`}
                   >
                     My shifts only
                   </button>
@@ -458,7 +458,7 @@ export default function ShiftsClient({
                 <table className="text-[12px]" style={{ minWidth: view === "week" ? "640px" : `${150 + days.length * 22}px` }}>
                   <thead>
                     <tr className="text-muted">
-                      <th className="text-left py-1.5 pr-2 font-medium sticky left-0 bg-white min-w-[128px]">Person</th>
+                      <th className="text-left py-1.5 pr-2 font-medium sticky left-0 bg-surface min-w-[128px]">Person</th>
                       {days.map((d) => (
                         <th key={d}
                             className={`font-medium text-center ${view === "week" ? "min-w-[72px]" : "w-[22px]"}
@@ -474,7 +474,7 @@ export default function ShiftsClient({
                   <tbody>
                     {shown.map((p) => (
                       <tr key={p.id} className={`border-t border-sand ${p.isMe ? "bg-panel/60" : ""}`}>
-                        <td className="py-1.5 pr-2 sticky left-0 bg-white">
+                        <td className="py-1.5 pr-2 sticky left-0 bg-surface">
                           <span className="block truncate max-w-[128px] text-ink">
                             {p.name}{p.isMe && <span className="text-muted"> (you)</span>}
                           </span>
@@ -660,7 +660,7 @@ function MonthCalendar({
               onClick={() => setOpen(open === d ? null : d)}
               aria-expanded={open === d}
               className={`min-h-[62px] p-1 text-left align-top transition-colors
-                ${gap ? "bg-danger-50" : holiday ? "bg-amber-50" : isWeekend(d) ? "bg-panel/40" : "bg-white"}`}
+                ${gap ? "bg-danger-50" : holiday ? "bg-amber-50" : isWeekend(d) ? "bg-panel/40" : "bg-surface"}`}
             >
               <span className={`block text-[10px] ${gap || holiday ? "text-danger-70" : "text-muted"}`}>
                 {dayNum(d)}{gap ? " !" : ""}{holiday ? " Hol" : ""}
@@ -705,7 +705,7 @@ function MonthCalendar({
                       key={a.staffId}
                       onClick={() => onPick?.(a.staffId, open)}
                       disabled={!onPick}
-                      className="text-[11px] px-2 py-0.5 rounded-full border border-sand bg-white text-ink"
+                      className="text-[11px] px-2 py-0.5 rounded-full border border-sand bg-surface text-ink"
                     >
                       {nameOf(a.staffId)}{a.draft ? " ·draft" : ""}
                     </button>

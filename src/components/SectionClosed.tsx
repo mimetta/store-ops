@@ -28,7 +28,7 @@ export default function SectionClosed({ title, reason }: {
     // — the same shape as a grep for `.slice(0, 5)` finding the comment
     // explaining it. Match a marker, not a sentence.
     <div data-closed-page="true" className="max-w-xl mx-auto mt-12 px-4">
-      <div className="rounded-xl border border-sand bg-white p-6">
+      <div className="rounded-xl border border-sand bg-surface p-6">
         <p className="text-[11px] uppercase tracking-wide text-subtle">
           Not open yet
         </p>

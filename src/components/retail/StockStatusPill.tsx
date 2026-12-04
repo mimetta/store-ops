@@ -9,7 +9,7 @@ export default function StockStatusPill({ quantity, threshold }: Props) {
   const isCritical = quantity === 0
 
   if (isCritical) return (
-    <span className="badge bg-red-500/10 text-red-400 border border-red-500/20">Critical</span>
+    <span className="badge bg-danger-50 text-danger-70 border border-danger-60">Critical</span>
   )
   if (isLow) return (
     <span className="badge bg-amber-500/10 text-amber-400 border border-amber-500/20">Low</span>

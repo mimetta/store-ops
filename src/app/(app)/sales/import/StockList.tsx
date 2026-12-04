@@ -200,7 +200,7 @@ export default function StockList({ n, mayLoad, optional }: {
             disabled={busy}
             onChange={(e) => choose(e.target.files?.[0] ?? null)}
             className="block w-full text-[13px] file:mr-3 file:py-2 file:px-3
-                       file:rounded-lg file:border file:border-sand file:bg-white
+                       file:rounded-lg file:border file:border-sand file:bg-surface
                        file:text-[13px] file:text-ink"
           />
         )}

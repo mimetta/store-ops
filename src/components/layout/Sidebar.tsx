@@ -26,7 +26,7 @@ export default function Sidebar({ profile, build, badges }: SidebarProps) {
     if (n <= 0) return null
     return (
       <span className="shrink-0 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px]
-                       font-semibold leading-none text-white tabular-nums">
+                       font-semibold leading-none text-on-brand tabular-nums">
         {n > 99 ? "99+" : n}
       </span>
     )
@@ -98,7 +98,7 @@ export default function Sidebar({ profile, build, badges }: SidebarProps) {
   }
 
   return (
-    <aside className="hidden lg:flex w-[218px] shrink-0 bg-white border-r border-sand flex-col h-full overflow-y-auto">
+    <aside className="hidden lg:flex w-[218px] shrink-0 bg-brown text-on-brand flex-col h-full overflow-y-auto">
       <nav className="flex-1 px-3 py-4 space-y-0.5">
         {/* The hardcoded "Dashboard" link that used to sit here is GONE.
             It pointed at `/`, which redirects to the Overview page — so
@@ -128,8 +128,9 @@ export default function Sidebar({ profile, build, badges }: SidebarProps) {
                 onClick={() => toggle(label)}
                 aria-expanded={!shut}
                 className="w-full flex items-center gap-1.5 px-3 pt-4 pb-1 text-left
-                           text-[11px] uppercase tracking-wide text-subtle
-                           hover:text-muted"
+                           text-[11px] uppercase tracking-wide
+                           text-kf-palette-on-green-faint
+                           hover:text-kf-palette-on-green-muted"
               >
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" strokeWidth="3" strokeLinecap="round"
@@ -141,7 +142,7 @@ export default function Sidebar({ profile, build, badges }: SidebarProps) {
                 {/* How many are hidden. A fold with no count is a section
                     somebody forgets they folded, and then reports the screen
                     inside it as missing. */}
-                {shut && <span className="text-subtle/70">{allowed.length}</span>}
+                {shut && <span className="text-kf-palette-on-green-faint">{allowed.length}</span>}
               </button>
               {!shut && allowed.map(renderItem)}
             </div>
@@ -150,9 +151,9 @@ export default function Sidebar({ profile, build, badges }: SidebarProps) {
       </nav>
 
       {profile?.chapter && (
-        <div className="px-4 py-3 border-t border-sand">
-          <p className="text-[11px] text-subtle mb-1">Chapter</p>
-          <p className="text-sm text-ink font-medium">{profile.chapter}</p>
+        <div className="px-4 py-3 border-t border-kf-palette-deep-green-hover">
+          <p className="text-[11px] text-kf-palette-on-green-faint mb-1">Chapter</p>
+          <p className="text-sm text-on-brand font-medium">{profile.chapter}</p>
         </div>
       )}
 
@@ -160,8 +161,8 @@ export default function Sidebar({ profile, build, badges }: SidebarProps) {
           spent on findings about code that was not deployed; this is how
           that question gets answered from the device, not from a guess. */}
       {build && (
-        <div className="px-4 py-2 border-t border-sand">
-          <p className="text-[10px] text-subtle font-mono">build {build.sha}</p>
+        <div className="px-4 py-2 border-t border-kf-palette-deep-green-hover">
+          <p className="text-[10px] text-kf-palette-on-green-faint font-mono">build {build.sha}</p>
         </div>
       )}
     </aside>

@@ -133,11 +133,11 @@ export default function CommissionClient({
       </div>
 
       {canSet && (
-        <div className="flex items-center gap-1 rounded-full border border-sand bg-white p-0.5 mb-3 w-fit">
+        <div className="flex items-center gap-1 rounded-full border border-sand bg-surface p-0.5 mb-3 w-fit">
           {([["pools", "Pools & payout"], ["who", "Who earns where"]] as const).map(([k, label]) => (
             <button key={k} onClick={() => nav({ tab: k })}
               className={`rounded-full px-3 py-1.5 text-[13px] ${
-                tab === k ? "bg-brown text-white" : "text-muted"}`}>{label}</button>
+                tab === k ? "bg-brown text-on-brand" : "text-muted"}`}>{label}</button>
           ))}
         </div>
       )}
@@ -209,7 +209,7 @@ export default function CommissionClient({
                           <span className="flex gap-1 justify-end">
                             <input
                               autoFocus inputMode="decimal"
-                              className="w-[88px] rounded border border-sand bg-white px-1.5 py-1 text-[12px] text-ink tabular-nums"
+                              className="w-[88px] rounded border border-sand bg-surface px-1.5 py-1 text-[12px] text-ink tabular-nums"
                               value={goalText}
                               onChange={(e) => setGoalText(e.target.value)}
                             />

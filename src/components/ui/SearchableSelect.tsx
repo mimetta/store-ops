@@ -101,7 +101,7 @@ export default function SearchableSelect({
       </button>
 
       {open && (
-        <div className="absolute z-30 mt-1 w-full rounded-lg border border-sand bg-white shadow-lg">
+        <div className="absolute z-30 mt-1 w-full rounded-lg border border-sand bg-surface shadow-lg">
           <input
             autoFocus
             type="text"

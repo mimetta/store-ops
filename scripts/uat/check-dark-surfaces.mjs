@@ -26,6 +26,24 @@ import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 
 /** Dark surface tokens from the palette the app moved away from. */
+/* ── WHAT THE KINDFOLKS KIT CHANGES ABOUT THIS CHECK ──────────────────────
+ *
+ * This fired on "a dark panel inside a cream app looks unfinished". Under
+ * the kit that premise is half wrong: deep green IS the chrome colour
+ * (`bg-brand`, "sidebar, app chrome, avatar"), and the sidebar is now
+ * deliberately deep green with cream text.
+ *
+ * The check is unchanged and still correct, because what it forbids is
+ * narrower than "dark": the kcp-portal LEGACY scale, `bg-brand-700/800/900`
+ * and the Tailwind greys. Those are a near-black that is not a shade of the
+ * kit's green, and the thirteen pages using them pair them with text that
+ * assumed that near-black.
+ *
+ * So: deep green via `bg-brown` / `bg-kf-bg-brand` is the house style and
+ * passes. `bg-brand-900` is still the unfinished marker, and three
+ * references remain. Said here because "the sidebar is dark now and the
+ * check still passes" reads like a gap, and it is not one.
+ */
 const DARK_BG = /\bbg-brand-(?:700|800|900)\b|\bbg-(?:gray|slate|zinc|neutral)-(?:800|900)\b|\bbg-black\b(?!\/)/
 /** Borders that only make sense on a dark surface. */
 const DARK_BORDER = /\bborder-brand-(?:700|800|900)\b/

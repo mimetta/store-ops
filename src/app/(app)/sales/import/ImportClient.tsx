@@ -305,7 +305,7 @@ export default function ImportClient({
                     value={mapping[f.key] ?? ""}
                     onChange={(e) => reanalyse({ ...mapping, [f.key]: e.target.value || undefined })}
                     aria-label={f.label}
-                    className="input-field flex-1 min-w-[150px] bg-white"
+                    className="input-field flex-1 min-w-[150px] bg-surface"
                   >
                     <option value="">Not in this file</option>
                     {analysis.columns?.map((c) => (

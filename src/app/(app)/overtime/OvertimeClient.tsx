@@ -154,13 +154,13 @@ export default function OvertimeClient({
       </div>
 
       {canSeePay && (
-        <div className="flex items-center gap-1 rounded-full border border-sand bg-white p-0.5 mb-3 w-fit">
+        <div className="flex items-center gap-1 rounded-full border border-sand bg-surface p-0.5 mb-3 w-fit">
           {([["records", "Overtime"], ["rates", "Pay rates"]] as const).map(([k, label]) => (
             <button
               key={k}
               onClick={() => go(k)}
               className={`rounded-full px-3 py-1.5 text-[13px] ${
-                tab === k ? "bg-brown text-white" : "text-muted"}`}
+                tab === k ? "bg-brown text-on-brand" : "text-muted"}`}
             >
               {label}
               {k === "rates" && missingRates > 0 && (
@@ -188,7 +188,7 @@ export default function OvertimeClient({
           </p>
 
           <select
-            className="w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink"
+            className="w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink"
             value={pick}
             onChange={(e) => {
               setPick(e.target.value)
@@ -212,7 +212,7 @@ export default function OvertimeClient({
                   <span className="block text-[11px] text-muted mb-1">Started</span>
                   <input
                     type="time"
-                    className="w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink"
+                    className="w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink"
                     value={from} onChange={(e) => setFrom(e.target.value)}
                   />
                 </label>
@@ -220,7 +220,7 @@ export default function OvertimeClient({
                   <span className="block text-[11px] text-muted mb-1">Finished</span>
                   <input
                     type="time"
-                    className="w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink"
+                    className="w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink"
                     value={to} onChange={(e) => setTo(e.target.value)}
                   />
                 </label>
@@ -235,7 +235,7 @@ export default function OvertimeClient({
           )}
 
           <input
-            className="mt-3 w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink"
+            className="mt-3 w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink"
             placeholder="Why the extra hours"
             value={why} onChange={(e) => setWhy(e.target.value)}
           />
@@ -404,7 +404,7 @@ export default function OvertimeClient({
                         <span className="block text-[11px] text-muted mb-1">Monthly salary</span>
                         <input
                           inputMode="decimal"
-                          className="w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink tabular-nums"
+                          className="w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink tabular-nums"
                           value={salary} onChange={(e) => setSalary(e.target.value)}
                           placeholder="฿"
                         />
@@ -413,7 +413,7 @@ export default function OvertimeClient({
                         <span className="block text-[11px] text-muted mb-1">Work days</span>
                         <input
                           inputMode="numeric"
-                          className="w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink tabular-nums"
+                          className="w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink tabular-nums"
                           value={days} onChange={(e) => setDays(e.target.value)}
                           placeholder="26"
                         />
@@ -425,7 +425,7 @@ export default function OvertimeClient({
                       </span>
                       <input
                         inputMode="decimal"
-                        className="w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink tabular-nums"
+                        className="w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink tabular-nums"
                         value={hourly} onChange={(e) => setHourly(e.target.value)}
                         placeholder="฿ per hour"
                       />
@@ -434,7 +434,7 @@ export default function OvertimeClient({
                       <span className="block text-[11px] text-muted mb-1">Starts on</span>
                       <input
                         type="date"
-                        className="w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink"
+                        className="w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink"
                         value={effective} onChange={(e) => setEffective(e.target.value)}
                       />
                     </label>

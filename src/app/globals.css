@@ -1,20 +1,47 @@
-/* Fonts are linked from the document head — see src/app/layout.tsx.
-   NOT because @import here would break: PostCSS hoists an @import above the
-   @tailwind directives during the build, so the previous arrangement worked
-   and Inter was loading in kcp-portal all along. Verified by clean-building
-   both orderings and diffing the emitted CSS.
-   The <link> is kept for a smaller reason: an @import inside a stylesheet is
-   only discovered after that stylesheet downloads, costing a round trip,
-   while a <link> with preconnect starts the fetch with the document. */
+/* The Kindfolks kit's variables. Every --kf-* the Tailwind preset refers to
+   is defined here, so this import has to come first. NEVER edit brand/:
+   a change to the look is a new kit version, copied in. */
+@import "../../brand/tokens/tokens.css";
+
+/* Fonts are LOCAL FILES now — src/app/fonts.ts, next/font/local, loaded from
+   brand/fonts/. The Google Fonts <link> that used to sit in the document
+   head is gone: the kit forbids it (BRAND.md rule 6), the files are
+   committed so there is no round trip to save, and it was the source of a
+   standing @next/next/no-page-custom-font warning in every build. */
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  /* ── PAGE TITLES ARE TINOS ITALIC ────────────────────────────────────
+     The kit's one decorative face, and it is allowed in exactly one place:
+     page titles and greetings (BRAND.md "Type"). Set on the ELEMENT here
+     rather than as a class on thirty pages — the same leverage as the token
+     remap in tailwind.config.ts, and it means a page cannot accidentally
+     opt out by forgetting a class.
+
+     24px desktop / 18px phone, line-height 30px, from the kit's scale.
+     Tinos has no 700 and should not be asked for one; the weight stays 400.
+
+     A heading that is NOT a page title — a card heading, a section label —
+     is an <h2> or smaller and stays Montserrat. That is why this rule is
+     h1 alone. */
+  h1 {
+    @apply font-title italic text-ink;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  @media (min-width: 640px) {
+    h1 { font-size: 24px; line-height: 30px; }
+  }
+
   body {
-    @apply bg-cream text-ink antialiased;
-    font-family: 'DM Sans', 'Noto Sans Thai', ui-sans-serif, system-ui, sans-serif;
+    @apply bg-cream text-ink antialiased font-sans;
+    /* font-family comes from the preset's `sans` stack: Montserrat, then
+       IBM Plex Sans Thai for Thai and the baht sign. Named as a class
+       rather than repeated here, so there is one source for it. */
     font-size: 14px;
     line-height: 1.5;
   }
@@ -43,11 +70,11 @@
      structure from the sand hairline against cream, so a drop shadow here
      reads as a different design system. */
   .card {
-    @apply bg-white border border-sand rounded-card;
+    @apply bg-surface border border-sand rounded-card;
   }
   .card-pad   { @apply p-4 md:px-[18px] md:py-4; }
   .card-hover {
-    @apply bg-white border border-sand rounded-card transition-colors duration-150
+    @apply bg-surface border border-sand rounded-card transition-colors duration-150
            hover:border-accent/50 cursor-pointer;
   }
   .panel { @apply bg-panel rounded-lg; }
@@ -58,14 +85,14 @@
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap
            min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg
-           border border-sand bg-white text-brown text-xs font-medium
+           border border-sand bg-surface text-brown text-xs font-medium
            transition-colors duration-150
            hover:border-accent/60 disabled:opacity-40 disabled:pointer-events-none;
   }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap
            min-h-[44px] md:min-h-[36px] px-4 rounded-lg
-           border border-brown bg-brown text-white text-xs font-medium
+           border border-brown bg-brown text-on-brand text-xs font-medium
            transition-colors duration-150
            hover:bg-accent hover:border-accent
            disabled:opacity-40 disabled:pointer-events-none;
@@ -73,7 +100,7 @@
   .btn-danger {
     @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap
            min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg
-           border border-danger-60 bg-white text-danger-70 text-xs font-medium
+           border border-danger-60 bg-surface text-danger-70 text-xs font-medium
            transition-colors duration-150
            hover:bg-danger-50 disabled:opacity-40 disabled:pointer-events-none;
   }
@@ -85,7 +112,7 @@
 
   /* ── form controls ────────────────────────────────────────────────────── */
   .input-field {
-    @apply w-full bg-white border border-sand text-ink placeholder-subtle
+    @apply w-full bg-surface border border-sand text-ink placeholder-subtle
            rounded-lg px-3 min-h-[44px] text-sm outline-none
            transition-colors duration-150
            focus:border-accent focus:ring-1 focus:ring-accent/25;
@@ -93,7 +120,7 @@
   /* Quantity entry. Large and tabular because it is keyed on a phone at
      arm's length, and a mis-keyed digit is a stock variance. */
   .input-num {
-    @apply bg-white border border-sand text-ink rounded-lg text-center
+    @apply bg-surface border border-sand text-ink rounded-lg text-center
            min-h-[46px] w-[82px] md:w-[74px] text-lg md:text-base font-medium
            outline-none transition-colors duration-150
            focus:border-accent focus:ring-1 focus:ring-accent/25;
@@ -102,7 +129,7 @@
 
   .pill {
     @apply inline-flex items-center gap-1.5 min-h-[42px] md:min-h-[34px]
-           px-3 rounded-lg border border-sand bg-white text-xs whitespace-nowrap;
+           px-3 rounded-lg border border-sand bg-surface text-xs whitespace-nowrap;
   }
 
   /* ── notes ────────────────────────────────────────────────────────────── */
@@ -113,14 +140,26 @@
   .note-i { @apply bg-info-50 border border-info-60 text-info-70; }
 
   /* ── navigation ───────────────────────────────────────────────────────── */
+  /* ── THE SIDEBAR IS DEEP GREEN ───────────────────────────────────────
+     The kit assigns `bg-brand` to "sidebar, app chrome, avatar". It was
+     white here, which is not a shade of the kit's green — it is a different
+     decision. Checked against the worked precedent before changing it: the
+     expense portal's rail is `bg-kf-bg-brand text-kf-text-on-brand`.
+
+     Text on deep green is CREAM, never white (contrast 9.54:1), and the
+     secondary shade is `on-green-muted` (5.65:1) — both from the kit's
+     own table rather than picked by eye. */
   .sidebar-link {
     @apply flex items-center gap-2.5 px-3 min-h-[40px] rounded-lg text-[13px]
-           text-muted transition-colors duration-150
-           hover:bg-panel hover:text-ink;
+           text-kf-palette-on-green-muted transition-colors duration-150
+           hover:bg-kf-palette-deep-green-hover hover:text-on-brand;
   }
+  /* The active item is a sage-light pill with deep-green text — 7.93:1, the
+     kit's own pairing. NOT lime: lime may only sit ON deep green, and a
+     lime pill would put deep-green text on lime, which is the inverse. */
   .sidebar-link-active {
     @apply flex items-center gap-2.5 px-3 min-h-[40px] rounded-lg text-[13px]
-           bg-panel text-brown font-medium;
+           bg-kf-bg-selected text-brown font-medium;
   }
 
   /* ── badges ───────────────────────────────────────────────────────────

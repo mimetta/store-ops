@@ -85,14 +85,14 @@ export default function ReportsClient({
       <div className="flex items-center gap-2 mb-4 flex-wrap">
         <h1 className="text-[22px] font-medium mr-auto">Stock reports</h1>
 
-        <div className="flex items-center gap-1 rounded-full border border-sand bg-white p-0.5">
+        <div className="flex items-center gap-1 rounded-full border border-sand bg-surface p-0.5">
           {TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => go({ tab: t.key })}
               aria-pressed={tab === t.key}
               className={`px-2.5 min-h-[34px] rounded-full text-xs transition-colors
-                          ${tab === t.key ? "bg-brown text-white" : "text-muted"}`}
+                          ${tab === t.key ? "bg-brown text-on-brand" : "text-muted"}`}
             >
               {t.label}
             </button>
@@ -119,11 +119,11 @@ export default function ReportsClient({
         <div className="flex items-center gap-2 mb-3 flex-wrap text-xs text-muted">
           <input type="date" value={from} max={to}
                  onChange={(e) => e.target.value && go({ from: e.target.value })}
-                 aria-label="From" className="pill bg-white min-h-[34px] text-ink" />
+                 aria-label="From" className="pill bg-surface min-h-[34px] text-ink" />
           <span>to</span>
           <input type="date" value={to} min={from} max={today}
                  onChange={(e) => e.target.value && go({ to: e.target.value })}
-                 aria-label="To" className="pill bg-white min-h-[34px] text-ink" />
+                 aria-label="To" className="pill bg-surface min-h-[34px] text-ink" />
           <label className="pill">
             <span className="text-xs text-muted">Type</span>
             <select value={kind} onChange={(e) => go({ kind: e.target.value })}

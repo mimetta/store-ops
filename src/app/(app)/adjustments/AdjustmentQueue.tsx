@@ -60,7 +60,7 @@ export default function AdjustmentQueue({ rows }: { rows: QueueRow[] }) {
         />
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/30 text-danger-70 text-sm px-4 py-3 rounded-lg">
+          <div className="bg-danger-50 border border-danger-60 text-danger-70 text-sm px-4 py-3 rounded-lg">
             {error}
           </div>
         )}

@@ -208,14 +208,14 @@ export default function DashboardClient({
       <div className="flex items-center gap-2 mb-4 flex-wrap">
         <h1 className="text-[22px] font-medium mr-auto">Overview</h1>
 
-        <div className="flex items-center gap-1 rounded-full border border-sand bg-white p-0.5">
+        <div className="flex items-center gap-1 rounded-full border border-sand bg-surface p-0.5">
           {(["day", "week", "month"] as const).map((p) => (
             <button
               key={p}
               onClick={() => go({ period: p, from: undefined, to: undefined })}
               aria-pressed={period === p}
               className={`px-2.5 min-h-[34px] rounded-full text-xs capitalize transition-colors
-                          ${period === p ? "bg-brown text-white" : "text-muted"}`}
+                          ${period === p ? "bg-brown text-on-brand" : "text-muted"}`}
             >
               {p}
             </button>
@@ -253,11 +253,11 @@ export default function DashboardClient({
         <span>Custom range</span>
         <input type="date" value={from} max={to}
                onChange={(e) => e.target.value && go({ period: "custom", from: e.target.value })}
-               aria-label="Range start" className="pill bg-white min-h-[34px] text-ink" />
+               aria-label="Range start" className="pill bg-surface min-h-[34px] text-ink" />
         <span>to</span>
         <input type="date" value={to} min={from} max={today}
                onChange={(e) => e.target.value && go({ period: "custom", to: e.target.value })}
-               aria-label="Range end" className="pill bg-white min-h-[34px] text-ink" />
+               aria-label="Range end" className="pill bg-surface min-h-[34px] text-ink" />
       </div>
 
       {/* ── KPI cards — two-up on a phone ────────────────────────────────── */}

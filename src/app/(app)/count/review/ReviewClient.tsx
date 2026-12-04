@@ -105,7 +105,7 @@ export default function ReviewClient({
       </div>
 
       {error && (
-        <div className="mx-4 md:mx-6 max-w-3xl md:mx-auto mb-3 bg-red-500/10 border border-red-500/30 text-danger-70 text-sm px-4 py-3 rounded-lg">
+        <div className="mx-4 md:mx-6 max-w-3xl md:mx-auto mb-3 bg-danger-50 border border-danger-60 text-danger-70 text-sm px-4 py-3 rounded-lg">
           {error}
         </div>
       )}
@@ -398,7 +398,7 @@ export default function ReviewClient({
       )}
 
       {/* Sticky, because a finish button below twenty cards is unreachable. */}
-      <div className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-sand px-4 py-3">
+      <div className="fixed bottom-0 inset-x-0 bg-surface/95 backdrop-blur border-t border-sand px-4 py-3">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <div className="text-sm">
             <p className="text-ink tabular-nums font-medium">

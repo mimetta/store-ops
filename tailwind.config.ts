@@ -1,23 +1,44 @@
-import type { Config } from "tailwindcss";
+import type { Config } from "tailwindcss"
 
 /**
- * Mimetta palette, taken from docs/store-operations-demo.html.
+ * Store Ops is a Kindfolks module. Its look comes from the kit at `brand/`,
+ * version `brand/KIT_VERSION` (1.0.1), copied in at the kit's commit c1367f0
+ * and NEVER edited in place — a change to the look is a new kit version,
+ * copied in. `brand/BRAND.md` is the guide; `.claude/rules/kindfolks-ui.md`
+ * is the short form.
  *
- * `brand` is kcp-portal's dark scale and is RETAINED DELIBERATELY. Thirteen
- * pages inherited from kcp-portal still use it — stock, sales, settings,
- * schedule and the rest — and they are not in the restyle scope. Deleting it
- * would not leave them looking dated; it would leave them unreadable, because
- * those pages pair `bg-brand-900` with `text-white`, and without the scale the
- * background disappears while the white text stays.
+ * ── THE APP'S OWN NAMES ARE KEPT, AND POINTED AT THE KIT ──────────────────
  *
- * So they keep working as dark panels inside a light shell. That looks
- * obviously unfinished, which is the honest signal: it marks exactly which
- * screens still need doing rather than hiding the gap behind a remap that
- * would make the text invisible.
+ * Store Ops had its own vocabulary — `cream`, `sand`, `ink`, `brown`,
+ * `muted` — used about 1,100 times across 98 components. The alternative to
+ * this file was rewriting all of them to `kf-` classes, which is a very
+ * large diff whose only content is a rename, and which would have thrown
+ * away the one thing already true here: **there is not a single hex literal
+ * anywhere under `src/`**. The app was already token-based; it just had its
+ * own token names.
  *
- * Remove `brand` once nothing references it.
+ * So every name below resolves to a kit variable. No hex survives in this
+ * file either. `bg-cream` IS the kit's page colour; change the kit and the
+ * whole app follows. The `kf-*` classes exist too, from the preset, and new
+ * work should prefer them — but a name that already means the right thing is
+ * not worth 1,100 edits to spell differently.
+ *
+ * The kit's own instruction for this case: "If your app needs a role the kit
+ * doesn't have, add it to the app's own token file with a palette value."
+ * These are that, plus aliases for the roles it does have.
  */
+
 const config: Config = {
+  presets: [
+    // The kit: every --kf-* token as a `kf-` class, plus the three font
+    // families. Never edited — a look change is a new kit version.
+    require("./brand/tokens/tailwind-preset.cjs"),
+    // Store Ops' own names, pointed at those same tokens. A separate .cjs
+    // because its values are functions (so an alpha modifier works) and
+    // TypeScript's Config type rejects that form — the same reason the kit
+    // ships a .cjs. See the file for why the names were kept.
+    require("./tailwind-app-tokens.cjs"),
+  ],
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -25,35 +46,8 @@ const config: Config = {
   ],
   theme: {
     extend: {
-      colors: {
-        // ── legacy: kcp-portal dark scale, still used by 13 unrestyled pages ──
-        brand: {
-          DEFAULT: "#1E1C1A",
-          50: "#F5F4F3", 100: "#E8E6E3", 200: "#C8C4BF", 300: "#A8A29B",
-          400: "#888077", 500: "#6B6460", 600: "#504C48", 700: "#383532",
-          800: "#2A2826", 900: "#1E1C1A", 950: "#110F0E",
-        },
-
-        // ── Mimetta ──────────────────────────────────────────────────────
-        cream:  "#FAF8F4",  // page
-        panel:  "#F9F8F6",  // inset panels, stat tiles
-        sand:   "#D8CBB0",  // the single border colour
-        ink:    "#1A1A1A",  // body text
-        brown:  "#1F3A2B",  // primary action
-        accent: "#BD5A2E",  // terracotta
-        sage:   "#9CAE8C",  // positive
-        muted:  "#6B7280",
-        subtle: "#9CA3AF",
-
-        // Semantic tints, used for notes and status only — never as an accent.
-        amber:  { 50: "#FAEEDA", 60: "#EF9F27", 70: "#854F0B" },
-        danger: { 50: "#FCEBEB", 60: "#F09595", 70: "#A32D2D", 80: "#791F1F" },
-        good:   { 50: "#EAF3DE", 70: "#3B6D11" },
-        info:   { 50: "#EEEDFE", 60: "#AFA9EC", 65: "#534AB7", 70: "#3C3489" },
-      },
-      fontFamily: {
-        sans: ["'DM Sans'", "'Noto Sans Thai'", "ui-sans-serif", "system-ui", "sans-serif"],
-      },
+      // fontFamily comes from the preset: Montserrat, then IBM Plex Sans
+      // Thai for Thai and ฿. `font-title` is Tinos Italic, page titles only.
       fontSize: {
         base: ["14px", "1.5"],
       },
@@ -63,5 +57,5 @@ const config: Config = {
     },
   },
   plugins: [],
-};
-export default config;
+}
+export default config
