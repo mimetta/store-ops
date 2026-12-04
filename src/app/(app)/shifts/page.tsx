@@ -80,9 +80,27 @@ export default async function ShiftsPage({
     .filter((b) => (SHOP_STORE_TYPES as readonly string[]).includes(b.store_type))
     .filter((b) => seesAll || b.id === profile?.branch_id)
 
+  // ── WHICH SHOP TO OPEN ON ───────────────────────────────────────────
+  //
+  // `branches[0]` was the fallback, which is the alphabetically first shop.
+  // Looked at with production's real shape seeded, a manager with no home
+  // shop landed on CENTRAL CHIANG MAI — a pop-up nobody works at — and was
+  // told "Nobody is assigned to this shop yet", with the populated roster
+  // two clicks away and no hint it existed.
+  //
+  // `roster_default_branch()` (120) answers it in SQL, where the roster
+  // counts are: the home shop if it is trading, staffed and has somebody
+  // rostered this week; otherwise the busiest such shop; otherwise NULL,
+  // which is honest and the screen explains.
+  //
+  // rows: bounded — one uuid.
+  const { data: defaultBranch } = await supabase.rpc("roster_default_branch")
+
   const branchId = searchParams.branch && branches.some((b) => b.id === searchParams.branch)
     ? searchParams.branch
-    : (seesAll ? (branches[0]?.id ?? null) : profile?.branch_id ?? null)
+    : ((defaultBranch as string | null)
+       ?? profile?.branch_id
+       ?? (seesAll ? (branches[0]?.id ?? null) : null))
 
   const { data: staffRows } = await supabase
     .from("roster_staff").select("id, full_name, nickname, portal_role, branch_id, branch_name")
@@ -139,6 +157,35 @@ export default async function ShiftsPage({
     templateId: s.shift_template_id,
     draft: s.published_at === null,
   }))
+
+  // ── WHERE SOMEBODY IS, WHEN THEY ARE NOT HERE ───────────────────────
+  //
+  // `assignments` above is filtered to this shop, so a day somebody spends
+  // at another shop arrives as NOTHING and the grid drew it as an em-dash —
+  // identical to a day with no shift at all. Measured on production's real
+  // shape: 43 of 98 cells on one week's grid, every one of them a day the
+  // person WAS working.
+  //
+  // `roster_grid` (120) is the only thing that can answer this: a shift at a
+  // shop the viewer may not see is hidden by RLS, so the screen cannot know
+  // it exists. The function reports it as `elsewhere` with the name NULL,
+  // and the grid draws "Other shop".
+  //
+  // rows: bounded — people at this shop x days in the range, and the
+  // function refuses a range longer than two months.
+  const elsewhere: Record<string, string | null> = {}
+  if (branchId && tab !== "coverage") {
+    const { data: gridRows } = await supabase.rpc("roster_grid", {
+      p_branch: branchId, p_from: rangeFrom, p_to: rangeTo,
+    })
+    for (const r of (gridRows ?? []) as {
+      staff_id: string; on_date: string; elsewhere: boolean; elsewhere_name: string | null
+    }[]) {
+      // Only the cells that would otherwise be blank. A shift AT this shop
+      // is already in `assignments` and must not be second-guessed here.
+      if (r.elsewhere) elsewhere[`${r.staff_id}|${r.on_date}`] = r.elsewhere_name
+    }
+  }
 
   // Public holidays tint the day. They live on the calendar because a holiday
   // is also what makes overtime pay double.
@@ -207,6 +254,7 @@ export default async function ShiftsPage({
       people={people}
       templates={templates}
       assignments={assignments}
+      elsewhere={elsewhere}
       holidays={holidays}
       conflicts={conflicts}
       draftCount={draftCount}

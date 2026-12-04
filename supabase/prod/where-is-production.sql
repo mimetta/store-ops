@@ -216,6 +216,13 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('120', '120', 'schema', 'one roster across the shops somebody works at',
+    to_regprocedure('public.roster_grid(uuid,date,date)') is not null
+    and to_regprocedure('public.roster_default_branch(date)') is not null
+    -- The column that stops "elsewhere" and "off" looking alike. Its
+    -- absence would mean the functions exist and the fix does not.
+    and pg_get_function_result('public.roster_grid(uuid,date,date)'::regprocedure)
+          like '%elsewhere_name%'),
   ('119', '119', 'schema', 'weekday names, busiest day, and the other three',
     to_regprocedure('public.bills_report(uuid,text,integer)') is not null
     and to_regprocedure('public.cash_report(uuid,text,integer)') is not null

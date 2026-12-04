@@ -7300,6 +7300,23 @@ export type Database = {
           staff_name: string
         }[]
       }
+      roster_default_branch: { Args: { p_week_of?: string }; Returns: string }
+      roster_grid: {
+        Args: { p_branch: string; p_from: string; p_to: string }
+        Returns: {
+          elsewhere: boolean
+          elsewhere_name: string
+          is_here: boolean
+          is_published: boolean
+          not_worked_reason: string
+          on_date: string
+          shift: string
+          staff_id: string
+          staff_name: string
+          staff_role: string
+        }[]
+      }
+      roster_people: { Args: { p_branch: string }; Returns: string[] }
       save_daily_entry: {
         Args: {
           p_acknowledge_existing?: boolean

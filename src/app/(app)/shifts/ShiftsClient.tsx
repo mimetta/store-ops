@@ -51,7 +51,48 @@ function addMonths(iso: string, n: number) {
 }
 
 /** Colour per shift, so a grid reads at a glance rather than being studied. */
-function shiftStyle(a: Assignment | undefined, templates: Template[]) {
+/**
+ * What a cell says.
+ *
+ * ── A DASH USED TO MEAN TWO OPPOSITE THINGS ───────────────────────────────
+ *
+ * `assignments` is filtered to the shop being looked at, so a day somebody
+ * spends at ANOTHER shop arrived as nothing and was drawn as an em-dash —
+ * identical to a day with no shift at all.
+ *
+ * Measured on production's real shape: 43 of the 98 cells on one week's
+ * grid, and every single one was a day the person WAS working. A manager
+ * reading that week could not tell who was free.
+ *
+ * So `elsewhere` is a third answer, with its own look:
+ *
+ *   no entry at all   "—"            nothing planned
+ *   shift 'off'       "Off"          a planned day off
+ *   elsewhere, named  "Talat Noi"    working, at a shop you can see
+ *   elsewhere, not    "Other shop"   working, at a shop you may not see
+ *
+ * The last one is deliberate and the owner asked for it: somebody who
+ * cannot see Siam Discovery still needs to know their colleague is not
+ * available, without being told where. `roster_grid` withholds the name in
+ * SQL — the screen never receives it.
+ */
+function shiftStyle(
+  a: Assignment | undefined,
+  templates: Template[],
+  elsewhereName?: string | null,
+  isElsewhere?: boolean,
+) {
+  if (!a && isElsewhere) {
+    return {
+      // Deliberately NOT bg-panel, which is what `off` uses. "Elsewhere"
+      // and "off" must never look alike — they are opposite facts about
+      // whether somebody is available.
+      bg: "bg-kf-palette-sage-light/40",
+      text: "text-muted",
+      label: elsewhereName ?? "Other shop",
+      elsewhere: true,
+    }
+  }
   if (!a) return { bg: "bg-surface", text: "text-subtle", label: "—" }
   if (a.shift === "off") return { bg: "bg-panel", text: "text-muted", label: "Off" }
   if (a.shift === "leave") return { bg: "bg-amber-50", text: "text-amber-70", label: "Leave" }
@@ -68,7 +109,7 @@ function shiftStyle(a: Assignment | undefined, templates: Template[]) {
 export default function ShiftsClient({
   isManager, profile, tab, view, anchor, from, to, monthFrom,
   branches, branchId, people, templates, assignments, holidays, conflicts,
-  draftCount, coverage,
+  draftCount, coverage, elsewhere,
 }: {
   isManager: boolean
   /** For the section tabs only — every gate on this screen uses `isManager`. */
@@ -87,6 +128,13 @@ export default function ShiftsClient({
   conflicts: Conflict[]
   draftCount: number
   coverage: CoverageDay[]
+  /**
+   * `${staffId}|${date}` → the other shop's name, or null when the viewer
+   * may not see that shop. Only present for cells that would otherwise be
+   * blank; a shift AT this shop is in `assignments` and is never
+   * second-guessed from here.
+   */
+  elsewhere: Record<string, string | null>
 }) {
   const router = useRouter()
   const [busy, start] = useTransition()
@@ -482,22 +530,42 @@ export default function ShiftsClient({
                         </td>
                         {days.map((d) => {
                           const a = at(p.id, d)
-                          const s = shiftStyle(a, templates)
+                          // `in`, not a truthy check: the value is the shop
+                          // NAME and is deliberately NULL when the viewer may
+                          // not see that shop. `elsewhere[k] ?? false` would
+                          // turn exactly the "Other shop" case back into a
+                          // dash — the bug this whole change exists to fix.
+                          const k = `${p.id}|${d}`
+                          const away = k in elsewhere
+                          const s = shiftStyle(a, templates, elsewhere[k], away)
                           const holiday = !!holidays[d]
                           const cell = (
-                            <span className={`block rounded ${s.bg} ${s.text} ${view === "week" ? "py-1 px-1 text-[11px]" : "h-[20px]"}
+                            <span
+                              // The MONTH view draws a 20px block with no
+                              // text, so the colour is the whole message —
+                              // and the title is the only way somebody can
+                              // find out which shop. Without it the month
+                              // view would reintroduce the ambiguity the
+                              // week view just lost.
+                              title={away ? `${s.label} — working, not at this shop` : undefined}
+                              className={`block rounded ${s.bg} ${s.text} ${view === "week" ? "py-1 px-1 text-[11px]" : "h-[20px]"}
                                               ${a?.draft ? "ring-1 ring-brown ring-dashed" : ""}`}>
                               {view === "week" && (
                                 <>
                                   {s.label}
                                   {s.times && <span className="block text-[9px] opacity-80">{s.times}</span>}
+                                  {"elsewhere" in s && (
+                                    <span className="block text-[8px] uppercase tracking-wide opacity-70">
+                                      elsewhere
+                                    </span>
+                                  )}
                                 </>
                               )}
                             </span>
                           )
                           return (
                             <td key={d} className={`p-0.5 text-center ${holiday ? "bg-danger-50/40" : isWeekend(d) ? "bg-panel/40" : ""}`}>
-                              {editing && isManager ? (
+                              {editing && isManager && !away ? (
                                 <button onClick={() => setPicking({ staffId: p.id, date: d })}
                                         className="w-full min-h-[30px]"
                                         aria-label={`${p.name} on ${fmtDay(d)}: ${s.label}`}>

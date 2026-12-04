@@ -232,6 +232,14 @@ const SCOPING = new Set(["eq", "in", "gte", "lte", "gt", "lt", "match", "filter"
  * `proretset`, and the reason says why that set is small.
  */
 const RPC = {
+  // ── 120: the roster across the shops somebody works at ───────────────
+  //
+  // Bounded in SQL: roster_grid REFUSES a range longer than two months, so
+  // the ceiling is people-at-one-shop x 62 days. roster_default_branch
+  // returns a single uuid; roster_people one row per person at a shop.
+  roster_grid: "one row per person at this shop x day — 62 days max, refused beyond",
+  roster_default_branch: "scalar — uuid",
+
   // ── 118: a key-in page's own figures ─────────────────────────────────
   //
   // Bounded by `report_buckets`, which clamps to 60 WHATEVER is asked for —
