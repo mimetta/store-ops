@@ -19,6 +19,13 @@
  * `.from("branches")`, not a comment — those are the database's word used
  * correctly.
  *
+ * It also reads user-facing strings held in DATA — `label: "Branches"` in a
+ * tabs array, a column list, the nav. That half was missing and the Settings
+ * page rendered "Branches" as its heading for weeks with this check green;
+ * it was found by looking at a screenshot. Keys are deliberately not matched
+ * (`key: "branches"` is a lookup key, and renaming a key to fix a label is
+ * the `services.name` mistake).
+ *
  * It cannot see a label built at runtime (`${noun} not found`), and it
  * cannot see the database's own text: a `feedback_touchpoints.label` of
  * "Branch something" would render untouched. Named rather than implied.
@@ -83,6 +90,31 @@ for (const file of files("src")) {
   for (const m of src.matchAll(/\b(placeholder|aria-label|title|label)=\{?"([^"]{2,200})"/g)) {
     if (!WORD.test(m[2])) continue
     hits.push({ file, line: lineOf(m.index), what: `${m[1]}="${m[2].slice(0, 60)}"` })
+  }
+
+  // ── THE SAME WORDS, HELD IN DATA ────────────────────────────────────
+  //
+  // The attribute pass above matches `label="…"` — an equals sign, in JSX.
+  // It could not see
+  //
+  //     { key: "branches", label: "Branches" }
+  //
+  // which is a COLON, in an array. The Settings page rendered "Branches" as
+  // its heading for weeks with this check green, and it was found by
+  // looking at a screenshot rather than by any test.
+  //
+  // That is not a stray case: it is how this codebase writes nav
+  // (`nav-items.tsx`), tabs (`TABS`), and column headers. The check was
+  // weakest exactly where the app is most consistent.
+  //
+  // Keys are deliberately NOT matched — `key: "branches"` is a lookup key
+  // and must not be renamed to fix a label, which is the `services.name`
+  // rule. Only the property names a person actually reads.
+  for (const m of src.matchAll(
+    /\b(label|title|heading|caption|name|text|placeholder|blurb|subtitle|description)\s*:\s*"([^"]{2,200})"/g,
+  )) {
+    if (!WORD.test(m[2])) continue
+    hits.push({ file, line: lineOf(m.index), what: `${m[1]}: "${m[2].slice(0, 60)}"` })
   }
 }
 

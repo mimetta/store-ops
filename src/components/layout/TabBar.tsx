@@ -160,7 +160,7 @@ export default function TabBar({ profile, build, badges }: {
                       key={i.href}
                       aria-disabled="true"
                       className="flex items-center gap-3 px-4 min-h-[48px] text-sm
-                                 text-stone/40 cursor-not-allowed select-none"
+                                 opacity-60 cursor-not-allowed select-none"
                     >
                       <span className="shrink-0"><Icon d={LOCK_ICON} /></span>
                       <span className="flex-1 truncate">{i.label}</span>

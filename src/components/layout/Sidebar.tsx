@@ -55,16 +55,32 @@ export default function Sidebar({ profile, build, badges }: SidebarProps) {
       return (
         <span
           key={item.href}
-          className="sidebar-link text-stone/40 cursor-not-allowed select-none"
+          className="sidebar-link items-start py-2 opacity-60
+                     cursor-not-allowed select-none"
           aria-disabled="true"
           title="Not open yet"
         >
           {/* The PADLOCK replaces the item's own icon rather than sitting
               beside it. A shut door should read as shut at a glance, and two
               icons in a 218px column is a row that scans as noise. */}
-          <span className="shrink-0"><Icon d={LOCK_ICON} /></span>
-          <span className="flex-1 truncate">{item.label}</span>
-          <ClosedTag />
+          <span className="shrink-0 mt-[3px]"><Icon d={LOCK_ICON} /></span>
+
+          {/* ── THE NAME IS NEVER CLIPPED ────────────────────────────────
+              It was. The tag sat BESIDE the label in a 218px column and won
+              the fight for width, so Receive, Transfer, Adjustment, Stock
+              count, Differences to check and Inventory all rendered as
+              "Rec…", "Tran…", "Adju…" — the one thing a nav entry exists to
+              say was the one thing cut.
+
+              `truncate` is gone with it. Clipping was the mechanism, but
+              the cause was asking two things to share a row that only fits
+              one; truncate would simply find a new victim at a narrower
+              size. The tag goes underneath, where it has the whole width
+              and cannot compete. */}
+          <span className="min-w-0 flex-1">
+            <span className="block leading-tight">{item.label}</span>
+            <span className="mt-1 block"><ClosedTag /></span>
+          </span>
         </span>
       )
     }

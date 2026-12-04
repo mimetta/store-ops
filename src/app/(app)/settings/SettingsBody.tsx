@@ -51,11 +51,15 @@ function useToast() {
 
 type Tab = "branches" | "suppliers" | "fg" | "consumables" | "stock-levels"
 const TABS: { key: Tab; label: string }[] = [
-  { key: "branches",     label: "Branches" },
+  // The KEY stays `branches` — it is a lookup key, passed as
+  // `<SettingsBody only="branches" />` and matched on. Only the label a
+  // person reads changes. Renaming the key to fix a label is the
+  // services.name mistake.
+  { key: "branches",     label: "Shops" },
   { key: "suppliers",    label: "Suppliers" },
   { key: "fg",           label: "Products (FG)" },
   { key: "consumables",  label: "Consumables" },
-  { key: "stock-levels", label: "Stock levels & branch minimums" },
+  { key: "stock-levels", label: "Stock levels & shop minimums" },
 ]
 
 // ── Branch tab ────────────────────────────────────────────────────────────────
@@ -1348,7 +1352,7 @@ export default function SettingsBody({ only }: { only?: Tab } = {}) {
       <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-4">
         <PageHeader
           title={only ? (TABS.find((t) => t.key === only)?.label ?? "Settings") : "Settings"}
-          subtitle="Manage master data for Retail Ops" />
+          subtitle="Shops, suppliers, products and stock levels" />
 
         {/* Tabs — hidden when the route already names one. A tab bar above
             a single tab is furniture, and the menu is the navigation now. */}

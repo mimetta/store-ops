@@ -160,7 +160,7 @@ export default function ActivityPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-5">
-        <PageHeader title="Activity Log" subtitle="System-wide audit trail for Retail Ops" />
+        <PageHeader title="Activity Log" subtitle="System-wide audit trail" />
 
         {/* Filters */}
         <div className="flex items-center gap-2 flex-wrap">
