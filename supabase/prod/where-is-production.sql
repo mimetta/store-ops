@@ -216,6 +216,16 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('123', '123', 'schema', 'key-in pickers scoped; cash report stops inventing a till figure',
+    to_regprocedure('public.my_keyin_shops()') is not null
+    and to_regprocedure('public.remove_pos_money_record(uuid,text)') is not null
+    -- The DEFAULT is the fault this migration exists to remove, and it is
+    -- the half a new function would not prove: pay_cash claiming ฿0 for a
+    -- figure nobody keyed is what made the difference the whole drawer.
+    and not exists (
+      select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = 'pos_money_records'
+         and column_name like 'pay%' and column_default is not null)),
   -- 122 changes a function BODY and nothing else, so there is no new
   -- artefact to look for. The version marker is the only trace it leaves —
   -- which is exactly what 066's markers are for.

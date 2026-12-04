@@ -160,19 +160,33 @@ export async function myShops(): Promise<{
   branches: { id: string; name: string; posExport: boolean }[]
   homeId: string | null
 }> {
+  // ── WHY THIS IS ONE RPC AND NOT A QUERY ────────────────────────────────
+  //
+  // This used to read every active branch and then narrow it by
+  // `my_branch_ids()` — with a fallback that is the whole problem:
+  //
+  //     mineRows.length ? list.filter(…) : list
+  //
+  // Somebody with NO profile_branches rows got EVERY ACTIVE BRANCH. That is
+  // not a rare state: it is every manager, and it was every KA before the
+  // multi-shop assignments existed. It also filtered nothing else — not
+  // `has_staff`, not the store type, not whether the shop is open — so the
+  // Cash picker offered a KA thirteen shops including two warehouses and a
+  // shelf, defaulted to the first alphabetically, and that is how a day's
+  // takings were keyed against Central Chiang Mai.
+  //
+  // `my_keyin_shops()` (123) answers the whole question in the database,
+  // where can_access_branch already lives, and all four key-in screens ask
+  // the same thing. rows: bounded — shops a person works at.
   const supabase = createClient()
-  const [{ data: all }, { data: mine }] = await Promise.all([
-    supabase.from("branches").select("id, name, pos_export")
-      .eq("active", true).order("name"),
-    supabase.rpc("my_branch_ids"),
-  ])
-  const list = ((all ?? []) as { id: string; name: string; pos_export: boolean }[])
-    .map((b) => ({ id: b.id, name: b.name, posExport: b.pos_export }))
-  const mineRows = (mine ?? []) as { branch_id: string; is_home: boolean }[]
+  const { data } = await supabase.rpc("my_keyin_shops")
+  const rows = (data ?? []) as {
+    id: string; name: string; pos_export: boolean; is_home: boolean
+  }[]
   return {
-    branches: mineRows.length
-      ? list.filter((b) => mineRows.some((m) => m.branch_id === b.id))
-      : list,
-    homeId: mineRows.find((m) => m.is_home)?.branch_id ?? null,
+    branches: rows.map((b) => ({
+      id: b.id, name: b.name, posExport: b.pos_export,
+    })),
+    homeId: rows.find((b) => b.is_home)?.id ?? null,
   }
 }

@@ -271,6 +271,16 @@ $$;
 
 -- ── STEP 1d — Cash ────────────────────────────────────────────────────────
 
+-- cash_report is written by 119 and by 123, so it carries a version marker
+-- and this guard: re-applying 119 over 123 would otherwise silently put the
+-- pay_cash reading back — the DEFAULT 0 that made every unimported day
+-- reconcile against a till that had supposedly taken nothing.
+do $g119_cash_report$ begin
+  if to_regprocedure('public.check_function_version(text,text)') is not null then
+    perform public.check_function_version('cash_report', '119');
+  end if;
+end $g119_cash_report$;
+
 create or replace function public.cash_report(
   p_branch uuid, p_period text default 'day', p_buckets int default 12)
 returns table (

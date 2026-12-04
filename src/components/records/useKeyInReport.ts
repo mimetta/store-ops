@@ -52,6 +52,13 @@ export function useKeyInReport<T extends SharedRow>(
   const [failed, setFailed] = useState(false)
 
   const reload = useCallback(async (p: Period) => {
+    // No shop chosen yet. Every report function starts with
+    // `can_access_branch(p_branch)`, and an empty string is not a uuid — so
+    // this fired `invalid input syntax for type uuid: ""` on the first
+    // paint of all four key-in screens, before anybody had chosen anything.
+    // Not a crash, and not nothing either: a 400 in the console on every
+    // visit is noise that hides the next real one.
+    if (!branchId) { setRows([]); setReading(false); setFailed(false); return }
     setReading(true); setFailed(false)
     // rows: bounded — report_buckets clamps to 60 in SQL, whatever is asked.
     const { data, error } = await supabase.rpc(rpc, {

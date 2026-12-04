@@ -7131,6 +7131,17 @@ export type Database = {
           is_home: boolean
         }[]
       }
+      my_keyin_shops: {
+        Args: never
+        Returns: {
+          id: string
+          is_home: boolean
+          name: string
+          pos_export: boolean
+          sales_source: string
+          store_type: string
+        }[]
+      }
       my_notifications: {
         Args: never
         Returns: {
@@ -7279,6 +7290,10 @@ export type Database = {
         Returns: undefined
       }
       remove_person: { Args: { p_person: string }; Returns: string }
+      remove_pos_money_record: {
+        Args: { p_id: string; p_reason: string }
+        Returns: undefined
+      }
       report_buckets: {
         Args: { p_buckets: number; p_period: string; p_today?: string }
         Returns: {

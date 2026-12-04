@@ -243,6 +243,10 @@ const RPC = {
   // 62 days, and the shop list is `active and has_staff`, which is 5 today and
   // cannot plausibly reach 16 (1000/62). A WEEK of to-dos reads 7 days.
   coverage_grid: "one row per staffed shop x day — 62 days max, refused beyond",
+  // One row per shop this person may key for: 5 staffed shops today, and
+  // bounded by how many shops the company has, not by anything a screen asks.
+  my_keyin_shops: "one row per shop the person works at — 13 shops exist in total",
+  remove_pos_money_record: "void — removes one row and logs it",
 
   // ── 118: a key-in page's own figures ─────────────────────────────────
   //

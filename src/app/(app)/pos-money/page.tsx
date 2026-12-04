@@ -10,7 +10,6 @@ interface CashRow extends SharedRow {
   counted: number; pos_said: number; difference: number
 }
 import { createClient } from "@/lib/supabase/client"
-import { SHOP_STORE_TYPES } from "@/lib/branches"
 import { useProfile } from "@/lib/hooks"
 import { can } from "@/lib/permissions"
 import type { RetailBranch } from "@/types/retail"
@@ -93,23 +92,39 @@ export default function PosMoneyPage() {
   const [toast, setToast]                   = useState<string | null>(null)
   const [changed, setChanged]               = useState(false)
 
+  // ── WHICH SHOPS THIS PERSON MAY KEY FOR ────────────────────────────────
+  //
+  // This read every active shop of the three retail types and defaulted to
+  // `list[0]` — the first ALPHABETICALLY. A KA opening Cash landed on
+  // Central Chiang Mai, a pop-up with nobody in it, and that is how a day's
+  // takings were keyed against the wrong shop.
+  //
+  // `my_keyin_shops()` (123) answers it properly: open today, staffed, and
+  // reachable by this person. The default is now their HOME shop, and only
+  // falls back to the first of the list when they have no home — by which
+  // point the list holds nothing but shops they actually work at.
+  //
+  // rows: bounded — shops a person works at.
   useEffect(() => {
     if (!profile) return
-    createClient().from("branches").select("*").eq("active", true).in("store_type", SHOP_STORE_TYPES).order("name").then(({ data }) => {
-      const list = (data ?? []) as RetailBranch[]
+    createClient().rpc("my_keyin_shops").then(({ data }) => {
+      const list = (data ?? []) as (RetailBranch & { is_home?: boolean })[]
       setBranches(list)
-      if (!canRecordPosMoney && profile.branch_id) {
-        setSelectedBranch(profile.branch_id)
-      } else if (list.length > 0) {
-        setSelectedBranch((prev) => prev || list[0].id)
-      }
+      const home = list.find((b) => b.is_home)?.id ?? profile.branch_id
+      setSelectedBranch((prev) =>
+        prev && list.some((b) => b.id === prev) ? prev
+          : (home && list.some((b) => b.id === home) ? home : (list[0]?.id ?? "")))
     })
   }, [profile?.id])
+
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const loadData = useCallback(async () => {
     if (!selectedBranch) { setLoading(false); return }
     setLoading(true)
+    setLoadFailed(false)
     const sb = createClient()
+    try {
     const [recordRes, histRes, mixRes] = await Promise.all([
       sb.from("pos_money_records").select("*").eq("branch_id", selectedBranch).eq("record_date", date).maybeSingle(),
       sb.from("pos_money_records").select("id, record_date, total_amount").eq("branch_id", selectedBranch).order("record_date", { ascending: false }).limit(10),
@@ -130,7 +145,22 @@ export default function PosMoneyPage() {
     setMix((mixRes.data ?? null) as PaymentMix | null)
     setHistory((histRes.data ?? []) as HistoryRow[])
     setChanged(false)
-    setLoading(false)
+    } catch {
+      // ── WHY THIS CATCH EXISTS ──────────────────────────────────────────
+      // There was none, and `setLoading(false)` sat at the END of the happy
+      // path. Anything that THREW — a dropped connection on shop wifi, a
+      // session refresh failing mid-switch — left `loading` true for ever,
+      // and the page then renders its topbar and nothing else: a shop
+      // picker, a date and a greyed-out Save, with no fields and no
+      // explanation. Switching shop is exactly when that call happens.
+      setLoadFailed(true)
+      setMix(null)
+      setHistory([])
+    } finally {
+      // In `finally`, so there is no path through this function that leaves
+      // somebody looking at a page which never arrives.
+      setLoading(false)
+    }
   }, [selectedBranch, date])
 
   useEffect(() => { loadData() }, [loadData])
@@ -234,6 +264,16 @@ export default function PosMoneyPage() {
           <div className="flex items-center justify-center h-32 text-subtle text-sm">Loading…</div>
         ) : (
           <div className="p-4 max-w-md">
+            {/* A failed read must never look like an empty day. Same rule
+                the report hook carries: "nothing was keyed" and "this did
+                not load" are different sentences. */}
+            {loadFailed && (
+              <div className="note note-a mb-4">
+                Today&rsquo;s figures could not be read, so this shop may look
+                emptier than it is. Nothing you have keyed has been lost — try
+                again in a moment.
+              </div>
+            )}
             {/* Denomination card */}
             <div className="bg-cream border border-sand rounded-xl overflow-hidden mb-4">
               <div className="px-4 py-2.5 border-b border-sand flex items-center justify-between">
@@ -363,6 +403,36 @@ export default function PosMoneyPage() {
                 </div>
               </div>
             )}
+            {/* ── the figures ───────────────────────────────────────────
+                INSIDE the scrolling area, and it was not. The page is
+                `h-full flex flex-col overflow-hidden`, so a third child
+                after the scroller is simply clipped by the parent: the
+                report rendered, took part in layout, and could not be
+                reached or read on a desktop at all.
+
+                Only once a shop is chosen — cash_report refuses an empty
+                branch id with `invalid input syntax for type uuid: ""`,
+                which is what it was being sent on first paint. */}
+            {selectedBranch && (reportFailed ? (
+              <div className="note note-a mt-6">
+                The figures could not be read. Nothing you counted has been lost.
+              </div>
+            ) : (
+              <div className="mt-6">
+                <KeyInReport
+                  title="Cash counted"
+                  period={period}
+                  onPeriod={setPeriod}
+                  busy={reportReading}
+                  rows={reportRows}
+                  columns={[
+                    { key: "difference", label: "Difference", money: true, lead: true },
+                    { key: "counted", label: "Counted", money: true },
+                    { key: "pos_said", label: "POS said", money: true },
+                  ]}
+                />
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -374,26 +444,7 @@ export default function PosMoneyPage() {
         </div>
       )}
 
-      {/* Only once a shop is chosen — `cash_report` refuses an empty branch
-          id, and a report for "no shop" is not a thing. */}
-      {selectedBranch && (reportFailed ? (
-        <div className="note note-a mt-6">
-          The figures could not be read. Nothing you counted has been lost.
-        </div>
-      ) : (
-        <KeyInReport
-          title="Cash counted"
-          period={period}
-          onPeriod={setPeriod}
-          busy={reportReading}
-          rows={reportRows}
-          columns={[
-            { key: "difference", label: "Difference", money: true, lead: true },
-            { key: "counted", label: "Counted", money: true },
-            { key: "pos_said", label: "POS said", money: true },
-          ]}
-        />
-      ))}
+
     </div>
   )
 }
