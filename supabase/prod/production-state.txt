@@ -73,5 +73,5 @@
 121  applied 2026-12-04
 122  applied 2026-12-04
 123  applied 2026-12-04
-124  pending
-125  pending
+124  applied 2026-12-04
+125  applied 2026-12-04
