@@ -216,6 +216,24 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('125', '125', 'schema', 'leave and swaps cannot be filed at another shop',
+    to_regprocedure('public.branch_must_be_the_persons_own()') is not null
+    -- The function alone proves nothing: it does nothing until it is
+    -- ATTACHED, and a migration that created it and skipped a trigger would
+    -- look identical here. Both triggers, by name.
+    and exists (select 1 from pg_trigger
+                 where tgrelid = 'public.leave_requests'::regclass
+                   and tgname = 'leave_requests_own_branch')
+    and exists (select 1 from pg_trigger
+                 where tgrelid = 'public.shift_swap_requests'::regclass
+                   and tgname = 'shift_swap_requests_own_branch')),
+  ('124', '124', 'schema', 'the audit trail cannot be forged',
+    to_regprocedure('public.log_activity(text,text,text,text,jsonb,jsonb,uuid)') is not null
+    -- The REMOVAL of the open insert policy is the point, and an added
+    -- function would not show it. No INSERT policy on activity_logs at all.
+    and not exists (select 1 from pg_policy
+                     where polrelid = 'public.activity_logs'::regclass
+                       and polcmd = 'a')),
   ('123', '123', 'schema', 'key-in pickers scoped; cash report stops inventing a till figure',
     to_regprocedure('public.my_keyin_shops()') is not null
     and to_regprocedure('public.remove_pos_money_record(uuid,text)') is not null

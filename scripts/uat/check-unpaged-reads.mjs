@@ -247,6 +247,7 @@ const RPC = {
   // bounded by how many shops the company has, not by anything a screen asks.
   my_keyin_shops: "one row per shop the person works at — 13 shops exist in total",
   remove_pos_money_record: "void — removes one row and logs it",
+  log_activity: "scalar — the uuid of the one row it wrote",
 
   // ── 118: a key-in page's own figures ─────────────────────────────────
   //

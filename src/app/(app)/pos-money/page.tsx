@@ -84,7 +84,13 @@ export default function PosMoneyPage() {
   }))
   const [date, setDate]                     = useState(bangkokToday())
   const [counts, setCounts]                 = useState<DenomCounts>(emptyDenoms())
-  const [savedRecord, setSavedRecord]       = useState<{ total_amount: number } | null>(null)
+  // The id matters now: 123 gives a misfiled count a way out, and the
+  // removal is addressed by id. Keeping only the total was fine while the
+  // row could never be taken back.
+  const [savedRecord, setSavedRecord] = useState<
+    { id: string; total_amount: number } | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const [reason, setReason]     = useState("")
   const [mix, setMix]                       = useState<PaymentMix | null>(null)
   const [history, setHistory]               = useState<HistoryRow[]>([])
   const [loading, setLoading]               = useState(true)
@@ -137,7 +143,7 @@ export default function PosMoneyPage() {
     if (recordRes.data) {
       const rec = recordRes.data
       setCounts(Object.fromEntries(DENOMS.map((d) => [d, rec[`denom_${d}`] > 0 ? String(rec[`denom_${d}`]) : ""])) as DenomCounts)
-      setSavedRecord({ total_amount: rec.total_amount })
+      setSavedRecord({ id: rec.id, total_amount: rec.total_amount })
     } else {
       setCounts(emptyDenoms())
       setSavedRecord(null)
@@ -145,6 +151,8 @@ export default function PosMoneyPage() {
     setMix((mixRes.data ?? null) as PaymentMix | null)
     setHistory((histRes.data ?? []) as HistoryRow[])
     setChanged(false)
+    setRemoving(false)
+    setReason("")
     } catch {
       // ── WHY THIS CATCH EXISTS ──────────────────────────────────────────
       // There was none, and `setLoading(false)` sat at the END of the happy
@@ -195,6 +203,38 @@ export default function PosMoneyPage() {
     // And the figures under the form. `loadData` re-reads this screen's own
     // state; the report is a separate call, so without this the table would
     // still show the previous count while the toast says "saved".
+    await reloadReport(period)
+  }
+
+  // ── REMOVING A COUNT KEYED AGAINST THE WRONG SHOP ──────────────────────
+  //
+  // Not a delete button. `remove_pos_money_record` (123) refuses an empty
+  // reason, copies the whole row and the reason into activity_logs, and
+  // only then removes it — so the figure that was there, who took it away
+  // and why all survive the row.
+  //
+  // Who may: the person who keyed it, the same day. After that it takes
+  // pos.money.review. That rule lives in the function, not here — this
+  // screen shows the control and reports what the database answers, which
+  // is the only way the two cannot drift apart.
+  async function handleRemove() {
+    if (!savedRecord) return
+    setSaving(true)
+    const { error } = await createClient().rpc("remove_pos_money_record", {
+      p_id: savedRecord.id, p_reason: reason,
+    })
+    setSaving(false)
+    if (error) {
+      // The function's own words. "You cannot do that" written here would
+      // be a second copy of a rule that is already stated once.
+      showToast(error.message)
+      return
+    }
+    setRemoving(false)
+    setReason("")
+    setCounts(emptyDenoms())
+    showToast("Count removed — the reason is on the record")
+    await loadData()
     await reloadReport(period)
   }
 
@@ -274,12 +314,60 @@ export default function PosMoneyPage() {
                 again in a moment.
               </div>
             )}
+            {/* ── the reason, which is the whole point ──────────────────
+                An inline panel rather than a browser confirm(): a native
+                dialog cannot carry a required reason, and this screen is
+                used on a phone at a shop door. */}
+            {removing && savedRecord && (
+              <div className="bg-cream border border-danger-60 rounded-xl p-4 mb-4">
+                <p className="text-sm text-ink font-medium">
+                  Remove the ฿{fmt(savedRecord.total_amount)} count for {date}?
+                </p>
+                <p className="text-xs text-muted mt-1">
+                  The figure, your name and the reason stay on the record. Say
+                  why — &ldquo;keyed against the wrong shop&rdquo; is enough.
+                </p>
+                <textarea
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  rows={2}
+                  placeholder="Why is this count being removed?"
+                  className="mt-3 w-full bg-panel border border-sand text-ink text-sm rounded-lg px-3 py-2 outline-none focus:border-sand/40"
+                />
+                <div className="flex items-center gap-2 mt-3">
+                  <button
+                    onClick={handleRemove}
+                    disabled={saving || reason.trim().length < 5}
+                    className="bg-danger-50 text-danger-70 border border-danger-60 text-sm font-semibold rounded-lg px-4 py-1.5 disabled:opacity-40 transition-colors"
+                  >
+                    {saving ? "Removing…" : "Remove this count"}
+                  </button>
+                  <button
+                    onClick={() => { setRemoving(false); setReason("") }}
+                    className="text-sm text-muted px-3 py-1.5"
+                  >
+                    Keep it
+                  </button>
+                  {reason.trim().length > 0 && reason.trim().length < 5 && (
+                    <span className="text-xs text-muted">A few more words.</span>
+                  )}
+                </div>
+              </div>
+            )}
             {/* Denomination card */}
             <div className="bg-cream border border-sand rounded-xl overflow-hidden mb-4">
               <div className="px-4 py-2.5 border-b border-sand flex items-center justify-between">
                 <span className="text-muted text-xs font-medium uppercase tracking-wide">Denomination Count</span>
                 {savedRecord && (
-                  <span className="text-subtle text-xs">Saved: ฿{fmt(savedRecord.total_amount)}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-subtle text-xs">Saved: ฿{fmt(savedRecord.total_amount)}</span>
+                    {!removing && (
+                      <button onClick={() => setRemoving(true)}
+                              className="text-xs text-danger-70 underline underline-offset-2">
+                        Remove
+                      </button>
+                    )}
+                  </span>
                 )}
               </div>
               <div className="divide-y divide-sand">

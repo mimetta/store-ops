@@ -7120,6 +7120,18 @@ export type Database = {
         }[]
       }
       lapse_expired_shift_swap_days: { Args: never; Returns: number }
+      log_activity: {
+        Args: {
+          p_action: string
+          p_branch_id?: string
+          p_module: string
+          p_new_value?: Json
+          p_old_value?: Json
+          p_record_id?: string
+          p_record_label?: string
+        }
+        Returns: string
+      }
       mark_not_worked: {
         Args: { p_reason: string; p_schedule: string }
         Returns: string
