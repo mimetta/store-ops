@@ -63,8 +63,12 @@ interface Tab {
  *
  * Showing them the tab anyway would be a fixed bar bought with a dead
  * button: tap it, get told no, every time. They see four tabs and More.
- * Whether those two roles should be rostered at all is a capability
- * question and a migration, raised with the owner rather than decided here.
+ *
+ * DECIDED 2026-12-04, by the owner: logistics and marketing are OFFICE
+ * STAFF and are not rostered. So the gate is correct and permanent, not a
+ * gap waiting on a capability grant — do not "fix" it by adding
+ * shifts.view_own to those two roles. It is a business fact about who works
+ * a shop floor, and it is not derivable from anything in this database.
  *
  * ── TWO TAPS ──────────────────────────────────────────────────────────────
  *
