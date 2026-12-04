@@ -131,6 +131,12 @@ for (const f of files) {
   for (const m of sql.matchAll(/\bcreate\s+(?:or replace\s+)?(?:temporary\s+)?(?:table|view)\s+(?:if not exists\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/gi)) {
     earlier.add(m[1].toLowerCase())
   }
+  // FUNCTIONS. Production already has these, so a pending migration that
+  // `create or replace`s one is redefining something, not introducing it —
+  // and a screen may go on reading it. 121 replaces my_todos exactly so.
+  for (const m of sql.matchAll(/\bcreate\s+(?:or replace\s+)?function\s+(?:public\.)?([a-z_][a-z0-9_]*)/gi)) {
+    earlier.add(m[1].toLowerCase())
+  }
   // Columns declared INSIDE a create-table body. Without these, a column
   // born with its table looks new to the first migration that touches it.
   for (const body of sql.matchAll(/\bcreate table[^(]*\(([\s\S]*?)\n\);/gi)) {
@@ -155,6 +161,24 @@ for (const f of pending) {
     ids.add(m[1].toLowerCase())
   }
   for (const m of sql.matchAll(/\bcreate\s+(?:or replace\s+)?(?:table|view)\s+(?:if not exists\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/gi)) {
+    ids.add(m[1].toLowerCase())
+  }
+  // ── FUNCTIONS, and why they were missing ────────────────────────────────
+  //
+  // This guard was written after 109 shipped a build that read a column
+  // production did not have. It matched columns, tables and views — and not
+  // FUNCTIONS, which is most of what this system actually adds. Every
+  // `.rpc()` on a brand-new function sailed through it.
+  //
+  // Measured on 121: `coverage_grid` is read by the Coverage tab and created
+  // only there, and the check reported "nothing in src/ reads what they add".
+  // Pushing on that green would have broken the tab on production in exactly
+  // the way 109 broke Daily sales — PostgREST answers an unknown function
+  // with an error, and the screen renders the failure.
+  //
+  // 118, 119 and 120 all added functions the app calls. They went out in the
+  // right order by discipline, not because anything checked.
+  for (const m of sql.matchAll(/\bcreate\s+(?:or replace\s+)?function\s+(?:public\.)?([a-z_][a-z0-9_]*)/gi)) {
     ids.add(m[1].toLowerCase())
   }
   // A column the migration DROPS and re-adds is a redefinition, not a new

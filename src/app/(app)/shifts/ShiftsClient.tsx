@@ -23,7 +23,14 @@ export interface Template {
 export interface Conflict { kind: string; date: string; who: string | null; detail: string }
 export interface CoverageDay {
   branchId: string; branchName: string
-  days: { date: string; onShift: number }[]
+  days: {
+    date: string
+    onShift: number
+    /** Was the shop trading that day? A closed day is NEVER a gap. */
+    isOpen: boolean
+    /** Open, and nobody rostered. The only thing to act on. */
+    isGap: boolean
+  }[]
 }
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
@@ -350,9 +357,15 @@ export default function ShiftsClient({
         <div className="card card-pad">
           <div className="flex items-baseline gap-2.5 mb-2 flex-wrap">
             <h2 className="text-[15px] font-medium flex-1 min-w-0">Shop coverage</h2>
-            <span className="text-xs text-muted">People on shift each day</span>
+            <span className="text-xs text-muted">
+              People on shift each day. <span className="text-danger-70">!</span> is open
+              with nobody rostered; <span className="text-subtle">·</span> is shut.
+            </span>
           </div>
-          {coverage.length === 0 || coverage.every((c) => c.days.every((d) => d.onShift === 0)) ? (
+          {/* An all-zero month is NOT "nothing planned" any more — it may
+              be a month the shops were shut. The empty state now asks the
+              right question: is there anything OPEN in this range at all? */}
+          {coverage.length === 0 || coverage.every((c) => c.days.every((d) => !d.isOpen)) ? (
             <NothingPlanned month={fmtMonth(anchor)} isManager={isManager} />
           ) : (
             <div className="overflow-x-auto">
@@ -372,7 +385,11 @@ export default function ShiftsClient({
                 </thead>
                 <tbody>
                   {coverage.map((c) => {
-                    const gaps = c.days.filter((d) => d.onShift === 0).length
+                    // Gaps, not zeroes. A shut day has nobody rostered and
+                    // that is correct, not a failure — counting it would
+                    // make a shop that closes on Sundays look like the worst
+                    // in the company.
+                    const gaps = c.days.filter((d) => d.isGap).length
                     return (
                       <tr key={c.branchId} className="border-t border-sand">
                         <td className="py-1.5 pr-2 sticky left-0 bg-surface">
@@ -380,12 +397,22 @@ export default function ShiftsClient({
                         </td>
                         {c.days.map((d) => (
                           <td key={d.date} className="text-center p-0.5">
-                            <span className={`inline-flex items-center justify-center w-[22px] h-[22px] rounded text-[11px] num-c
-                              ${d.onShift === 0 ? "bg-danger-50 text-danger-70 font-medium"
+                            <span
+                              title={`${c.branchName} ${fmtDay(d.date)}: ` + (
+                                !d.isOpen ? "shut that day — not a gap"
+                                : d.isGap ? "OPEN with nobody rostered"
+                                : `${d.onShift} on shift`)}
+                              className={`inline-flex items-center justify-center w-[22px] h-[22px] rounded text-[11px] num-c
+                              ${!d.isOpen ? "bg-panel text-subtle"
+                                : d.isGap ? "bg-danger-50 text-danger-70 font-medium"
                                 : d.onShift >= 3 ? "bg-good-50 text-good-70"
-                                : "bg-panel text-muted"}`}
-                              title={`${c.branchName} ${fmtDay(d.date)}: ${d.onShift} on shift`}>
-                              {d.onShift === 0 ? "!" : d.onShift}
+                                : "bg-panel text-muted"}`}>
+                              {/* A SHUT day shows a middle dot, never "!".
+                                  The exclamation is the alarm for "open and
+                                  nobody is in", and a shop that closes on
+                                  Sundays would otherwise raise one every
+                                  week for doing nothing wrong. */}
+                              {!d.isOpen ? "·" : d.isGap ? "!" : d.onShift}
                             </span>
                           </td>
                         ))}

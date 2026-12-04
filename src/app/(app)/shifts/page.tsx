@@ -223,20 +223,36 @@ export default async function ShiftsPage({
   }
 
   // Coverage: branches as rows, days as columns.
+  // ── COVERAGE, ACROSS EVERY SHOP ─────────────────────────────────────
+  //
+  // This was computed here, in TypeScript, by counting `assignments` — and
+  // it had NO IDEA WHETHER THE SHOP WAS OPEN. So every day a shop was shut
+  // counted as zero on shift and was drawn in the same red as a real gap.
+  // A closed Sunday and an unstaffed trading Saturday were the same cell.
+  //
+  // `coverage_grid` (121) knows: it reads shop_open_periods and returns
+  // `is_open` beside the count, so a gap is open-AND-empty and a closed day
+  // is just closed. It also skips shops with `has_staff = false` entirely —
+  // a shelf has nobody by design and reporting it daily is noise that
+  // buries the real gaps.
+  //
+  // rows: bounded — shops x days, and the function refuses more than 62 days.
   let coverage: CoverageDay[] = []
   if (tab === "coverage") {
-    const days: string[] = []
-    for (let d = coverFrom; d <= coverTo; d = addDaysISO(d, 1)) days.push(d)
-    coverage = branches.map((b) => ({
-      branchId: b.id,
-      branchName: b.name,
-      days: days.map((d) => ({
-        date: d,
-        onShift: assignments.filter(
-          (a) => a.branchId === b.id && a.date === d && ["am", "pm", "full"].includes(a.shift)
-        ).length,
-      })),
-    }))
+    const { data: covRows } = await supabase.rpc("coverage_grid", {
+      p_from: coverFrom, p_to: coverTo,
+    })
+    const byShop = new Map<string, CoverageDay>()
+    for (const r of (covRows ?? []) as {
+      branch_id: string; branch_name: string; on_date: string
+      is_open: boolean; rostered: number; is_gap: boolean
+    }[]) {
+      const e = byShop.get(r.branch_id)
+        ?? { branchId: r.branch_id, branchName: r.branch_name, days: [] }
+      e.days.push({ date: r.on_date, onShift: r.rostered, isOpen: r.is_open, isGap: r.is_gap })
+      byShop.set(r.branch_id, e)
+    }
+    coverage = [...byShop.values()]
   }
 
   return (

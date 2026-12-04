@@ -7032,6 +7032,17 @@ export type Database = {
         Returns: number
       }
       count_unresolved_lines: { Args: { p_count: string }; Returns: number }
+      coverage_grid: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          branch_id: string
+          branch_name: string
+          is_gap: boolean
+          is_open: boolean
+          on_date: string
+          rostered: number
+        }[]
+      }
       current_profile_id: { Args: never; Returns: string }
       dashboard_availability: {
         Args: never

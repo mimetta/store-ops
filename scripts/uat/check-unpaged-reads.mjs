@@ -239,6 +239,10 @@ const RPC = {
   // returns a single uuid; roster_people one row per person at a shop.
   roster_grid: "one row per person at this shop x day — 62 days max, refused beyond",
   roster_default_branch: "scalar — uuid",
+  // Shops x days. Both halves are bounded: the function refuses a range over
+  // 62 days, and the shop list is `active and has_staff`, which is 5 today and
+  // cannot plausibly reach 16 (1000/62). A WEEK of to-dos reads 7 days.
+  coverage_grid: "one row per staffed shop x day — 62 days max, refused beyond",
 
   // ── 118: a key-in page's own figures ─────────────────────────────────
   //

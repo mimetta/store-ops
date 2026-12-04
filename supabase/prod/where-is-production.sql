@@ -216,6 +216,14 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('121', '121', 'schema', 'nobody rostered on a day the shop is open is a gap',
+    to_regprocedure('public.coverage_grid(date,date)') is not null
+    -- The to-do arm is the half a new function alone would not prove: 121
+    -- also REPLACES my_todos, and applying 114 or 117 over it would take the
+    -- roster_gap arm away while coverage_grid stayed. The version marker is
+    -- what distinguishes "121 ran" from "121 ran and was then reverted".
+    and pg_get_functiondef('public.my_todos()'::regprocedure)
+          like '%fn-version: 121%'),
   ('120', '120', 'schema', 'one roster across the shops somebody works at',
     to_regprocedure('public.roster_grid(uuid,date,date)') is not null
     and to_regprocedure('public.roster_default_branch(date)') is not null
