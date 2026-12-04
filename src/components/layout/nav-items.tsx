@@ -58,7 +58,7 @@ export const LOCK_ICON = "M5 11h14v10H5z M8 11V7a4 4 0 118 0v4"
 export function ClosedTag() {
   return (
     <span className="shrink-0 text-[10px] leading-none uppercase tracking-wide
-                     rounded-full border border-stone/25 px-1.5 py-[3px]">
+                     rounded-full border border-sand px-1.5 py-[3px]">
       Not open yet
     </span>
   )

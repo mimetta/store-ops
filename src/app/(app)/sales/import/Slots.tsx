@@ -98,7 +98,7 @@ export function UploadChecklist({ month, days, today, branchName, posBranch }: {
                 : bills !== undefined ? `${d} — ${bills} bills`
                 : `${d} — nothing imported`}
               className={`w-7 h-7 rounded text-[11px] flex items-center justify-center tabular-nums
-                ${state === "in" ? "bg-brown text-white"
+                ${state === "in" ? "bg-brown text-on-brand"
                   : state === "missing" ? "border border-amber-30 text-amber-70 bg-amber-50"
                   : "border border-sand text-subtle"}`}
             >
@@ -176,13 +176,13 @@ export function CheckSlot({ n, kind, title, blurb, branchId, posBranch }: {
         disabled={busy}
         onChange={(e) => choose(e.target.files?.[0] ?? null)}
         className="block w-full text-[13px] file:mr-3 file:py-2 file:px-3
-                   file:rounded-lg file:border file:border-sand file:bg-white
+                   file:rounded-lg file:border file:border-sand file:bg-surface
                    file:text-[13px] file:text-ink"
       />
       {busy && <p className="text-[13px] text-muted mt-2">Reading…</p>}
 
       {result && !result.ok && (
-        <p className="text-[13px] text-red-70 mt-2">{result.error}</p>
+        <p className="text-[13px] text-danger-70 mt-2">{result.error}</p>
       )}
 
       {result?.ok && (
@@ -201,7 +201,7 @@ export function CheckSlot({ n, kind, title, blurb, branchId, posBranch }: {
             </div>
             <div className="stat flex-1 min-w-[132px]">
               <div className="text-[11px] text-subtle mb-1">Difference</div>
-              <div className={`text-[18px] num-c ${result.agrees ? "text-green-70" : "text-amber-70"}`}>
+              <div className={`text-[18px] num-c ${result.agrees ? "text-good-70" : "text-amber-70"}`}>
                 {result.agrees ? "none" : money(result.difference ?? 0)}
               </div>
             </div>

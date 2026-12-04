@@ -47,7 +47,7 @@ export default function ShiftTabs({
   if (allowed.length < 2) return null
 
   return (
-    <div className={`flex items-center gap-1 rounded-full border border-sand bg-white p-0.5 w-fit ${className}`}>
+    <div className={`flex items-center gap-1 rounded-full border border-sand bg-surface p-0.5 w-fit ${className}`}>
       {allowed.map((t) => {
         // Exact match only. /shifts is a prefix of both the others, so
         // startsWith would light the Roster tab on every one of them.
@@ -58,7 +58,7 @@ export default function ShiftTabs({
             href={t.href}
             aria-current={active ? "page" : undefined}
             className={`px-3 min-h-[34px] inline-flex items-center rounded-full text-xs transition-colors
-                        ${active ? "bg-brown text-white" : "text-muted hover:text-ink"}`}
+                        ${active ? "bg-brown text-on-brand" : "text-muted hover:text-ink"}`}
           >
             {t.label}
           </Link>

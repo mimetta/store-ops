@@ -200,7 +200,7 @@ export default function KeyedUnitsEntry({
       </div>
 
       {message && (
-        <p className={`text-[13px] mt-2 ${message.ok ? "text-green-70" : "text-red-70"}`}>
+        <p className={`text-[13px] mt-2 ${message.ok ? "text-good-70" : "text-danger-70"}`}>
           {message.text}
         </p>
       )}

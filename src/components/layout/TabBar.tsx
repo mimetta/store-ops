@@ -114,10 +114,10 @@ export default function TabBar({ profile, build, badges }: {
           />
           <div
             className="lg:hidden fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto
-                       bg-white border-t border-sand rounded-t-2xl"
+                       bg-surface border-t border-sand rounded-t-2xl"
             style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 64px)" }}
           >
-            <div className="sticky top-0 bg-white border-b border-sand px-4 py-3
+            <div className="sticky top-0 bg-surface border-b border-sand px-4 py-3
                             flex items-center">
               <span className="text-[15px] font-medium text-ink flex-1">More</span>
               <button
@@ -160,7 +160,7 @@ export default function TabBar({ profile, build, badges }: {
                       key={i.href}
                       aria-disabled="true"
                       className="flex items-center gap-3 px-4 min-h-[48px] text-sm
-                                 text-stone/40 cursor-not-allowed select-none"
+                                 text-subtle cursor-not-allowed select-none"
                     >
                       <span className="shrink-0"><Icon d={LOCK_ICON} /></span>
                       <span className="flex-1 truncate">{i.label}</span>
@@ -179,7 +179,7 @@ export default function TabBar({ profile, build, badges }: {
                     <span className="flex-1">{i.label}</span>
                     {(badges?.[i.href] ?? 0) > 0 && (
                       <span className="shrink-0 rounded-full bg-brand-600 px-1.5 py-0.5
-                                       text-[10px] font-semibold leading-none text-white
+                                       text-[10px] font-semibold leading-none text-on-brand
                                        tabular-nums">
                         {badges![i.href] > 99 ? "99+" : badges![i.href]}
                       </span>
@@ -208,7 +208,7 @@ export default function TabBar({ profile, build, badges }: {
       {/* ── the bar ───────────────────────────────────────────────────── */}
       <nav
         aria-label="Main"
-        className="lg:hidden fixed inset-x-0 bottom-0 z-40 flex bg-white border-t border-sand"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-40 flex bg-surface border-t border-sand"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         {primary.map((t) => {

@@ -1,10 +1,29 @@
 import type { Metadata } from "next"
 import "./globals.css"
 import EnvBanner from "@/components/layout/EnvBanner"
+import { FONT_VARIABLE_CLASSES } from "./fonts"
 
+/**
+ * "Kindfolks · Store Ops" — the module naming the kit requires
+ * (brand/CHECKLIST.md). The tab says "Kindfolks · <Module>"; on screen, top
+ * left, the lockup reads "kindfolks / Store Ops". Two forms on purpose.
+ *
+ * NO web manifest, deliberately: only Kindfolks itself installs as an app,
+ * and a module adds none. There is no manifest.ts here and
+ * `metadata.manifest` is not set.
+ */
 export const metadata: Metadata = {
-  title: "Store Operations",
-  description: "Store operations system for Mimetta",
+  title: "Kindfolks · Store Ops",
+  description: "Store operations for Mimetta",
+  /* The icons load WITHOUT a session already: src/middleware.ts's matcher
+     excludes .svg, .png and .ico, so a signed-out tab still shows the ripple
+     rather than a broken square. Checked rather than assumed — it is a
+     checklist line (brand/CHECKLIST.md) and it happens to be satisfied by a
+     rule that predates the kit. */
+  icons: {
+    icon: "/brand/icon.svg",
+    apple: "/brand/apple-touch-icon.png",
+  },
 }
 
 export default function RootLayout({
@@ -13,19 +32,9 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
-      {/* Linked here rather than @import-ed in globals.css so the fetch starts
-          with the document instead of waiting for the stylesheet to download.
-          The @import form also works — PostCSS hoists it — it is just a round
-          trip slower. */}
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Sans+Thai:wght@400;500&display=swap"
-        />
-      </head>
+    /* The three font variables the Tailwind preset reads. No <head> font
+       links any more — see src/app/fonts.ts. */
+    <html lang="en" className={FONT_VARIABLE_CLASSES}>
       {/* Banner sits above everything — including the login page, where
           confusing UAT for production is easiest to do. */}
       <body className="flex flex-col h-screen overflow-hidden">

@@ -112,7 +112,7 @@ export default function NotificationsClient({ inbox }: { inbox: Inbox }) {
                 <li
                   key={n.id}
                   className={`flex items-start gap-3 rounded-lg border p-3 ${
-                    read ? "border-sand bg-panel/50" : "border-sand bg-white"
+                    read ? "border-sand bg-panel/50" : "border-sand bg-surface"
                   }`}
                 >
                   {!read && (
@@ -168,7 +168,7 @@ function TodoRow({ todo, overdue }: { todo: Todo; overdue?: boolean }) {
         href={todo.href}
         className={`flex items-center gap-3 rounded-lg border p-3 transition
                     hover:bg-panel/50 ${
-          overdue ? "border-amber-60 bg-amber-50" : "border-sand bg-white"
+          overdue ? "border-amber-60 bg-amber-50" : "border-sand bg-surface"
         }`}
       >
         <span className="min-w-0 flex-1">

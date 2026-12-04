@@ -484,10 +484,10 @@ function RemoveBlock({ person, pending, onDone }: {
     return (
       <div className="mt-2">
         <button onClick={look} disabled={pending || checking}
-                className="btn btn-ghost w-full text-red-70">
+                className="btn btn-ghost w-full text-danger-70">
           {checking ? "Checking their records…" : "Remove"}
         </button>
-        {error && <p className="text-xs text-red-70 mt-1">{error}</p>}
+        {error && <p className="text-xs text-danger-70 mt-1">{error}</p>}
       </div>
     )
   }
@@ -528,7 +528,7 @@ function RemoveBlock({ person, pending, onDone }: {
           Cancel
         </button>
       </div>
-      {error && <p className="text-xs text-red-70 mt-1.5">{error}</p>}
+      {error && <p className="text-xs text-danger-70 mt-1.5">{error}</p>}
     </div>
   )
 }
@@ -582,8 +582,8 @@ function OtherShops({ personId, branches, homeBranchId, initial }: {
               onClick={() => setChosen((c) =>
                 on ? c.filter((x) => x !== b.id) : [...c, b.id])}
               className={`min-h-[34px] px-3 rounded-full border text-xs transition-colors
-                          ${on ? "bg-brown text-white border-brown"
-                               : "bg-white text-muted border-sand"}`}
+                          ${on ? "bg-brown text-on-brand border-brown"
+                               : "bg-surface text-muted border-sand"}`}
             >
               {b.name}
             </button>
@@ -596,7 +596,7 @@ function OtherShops({ personId, branches, homeBranchId, initial }: {
           {busy ? "Saving…" : "Save shops"}
         </button>
         {msg && (
-          <span className={`text-[11px] ${msg.ok ? "text-green-70" : "text-red-70"}`}>
+          <span className={`text-[11px] ${msg.ok ? "text-good-70" : "text-danger-70"}`}>
             {msg.text}
           </span>
         )}

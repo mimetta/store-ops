@@ -226,7 +226,7 @@ export default function Unmatched({ codes, mayAdd, branchName }: {
         </div>
       )}
       {msg && (
-        <p className={`text-[13px] mt-2 ${msg.ok ? "text-green-70" : "text-red-70"}`}>
+        <p className={`text-[13px] mt-2 ${msg.ok ? "text-good-70" : "text-danger-70"}`}>
           {msg.text}
         </p>
       )}

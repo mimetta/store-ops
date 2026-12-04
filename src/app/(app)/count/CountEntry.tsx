@@ -232,7 +232,7 @@ export default function CountEntry({
               key={k.key}
               onClick={() => go(k.key)}
               aria-pressed={on}
-              className={`stat flex-1 min-w-[160px] bg-white text-left transition-colors
+              className={`stat flex-1 min-w-[160px] bg-surface text-left transition-colors
                           ${on ? "border-2 border-brown" : "border border-sand"}`}
             >
               <div className="font-medium text-ink">{k.title}</div>

@@ -340,7 +340,7 @@ function VipControl({ bill }: { bill: BillRow }) {
         <button type="button" disabled={busy} onClick={() => { setOpen(false); setErr(null) }}
                 className="text-[10px] text-subtle underline">cancel</button>
       </span>
-      {err && <span className="block text-[10px] text-red-70 mt-0.5">{err}</span>}
+      {err && <span className="block text-[10px] text-danger-70 mt-0.5">{err}</span>}
     </span>
   )
 }

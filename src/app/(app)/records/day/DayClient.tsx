@@ -225,7 +225,7 @@ export default function DayClient({
           onChange={(e) => setTotal(e.target.value)}
           placeholder="0.00"
           className="w-full rounded-lg border border-sand px-3 py-2.5 text-[16px] num-c
-                     bg-white text-ink"
+                     bg-surface text-ink"
         />
         {existingVip !== null && existingVip > 0 && (
           /* There is no VIP field on this page and there is a VIP figure on
@@ -259,7 +259,7 @@ export default function DayClient({
           onChange={(e) => setBills(e.target.value)}
           placeholder="0"
           className="w-full rounded-lg border border-sand px-3 py-2.5 text-[16px] num-c
-                     bg-white text-ink"
+                     bg-surface text-ink"
         />
         {/* Bill by country is a SECOND, different observation: what could be
             attributed to a country. Shown beside this, never used to
@@ -333,7 +333,7 @@ export default function DayClient({
                     j === i ? { ...x, productId: e.target.value } : x))}
                   aria-label="Product"
                   className="w-full rounded-lg border border-sand px-3 py-2.5 text-[15px]
-                             bg-white text-ink mb-2"
+                             bg-surface text-ink mb-2"
                 >
                   <option value="">Choose a product…</option>
                   {available.concat(
@@ -353,7 +353,7 @@ export default function DayClient({
                         j === i ? { ...x, units: e.target.value } : x))}
                       placeholder="0"
                       className="w-full rounded-lg border border-sand px-3 py-2.5
-                                 text-[16px] num-c bg-white text-ink"
+                                 text-[16px] num-c bg-surface text-ink"
                     />
                   </label>
                   <label className="flex-1">
@@ -366,7 +366,7 @@ export default function DayClient({
                         j === i ? { ...x, amount: e.target.value } : x))}
                       placeholder="0.00"
                       className="w-full rounded-lg border border-sand px-3 py-2.5
-                                 text-[16px] num-c bg-white text-ink"
+                                 text-[16px] num-c bg-surface text-ink"
                     />
                   </label>
                   <button

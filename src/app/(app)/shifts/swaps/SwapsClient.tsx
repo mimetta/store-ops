@@ -167,13 +167,13 @@ export default function SwapsClient({
         )}
       </div>
 
-      <div className="flex items-center gap-1 rounded-full border border-sand bg-white p-0.5 mb-3 w-fit">
+      <div className="flex items-center gap-1 rounded-full border border-sand bg-surface p-0.5 mb-3 w-fit">
         {tabs.map(([k, label, n]) => (
           <button
             key={k}
             onClick={() => go(k)}
             className={`rounded-full px-3 py-1.5 text-[13px] ${
-              tab === k ? "bg-brown text-white" : "text-muted"}`}
+              tab === k ? "bg-brown text-on-brand" : "text-muted"}`}
           >
             {label}{n > 0 && <span className="ml-1.5 opacity-70">{n}</span>}
           </button>
@@ -222,7 +222,7 @@ export default function SwapsClient({
                   </p>
                 ) : (
                   <select
-                    className="mt-1.5 w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink"
+                    className="mt-1.5 w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink"
                     value={picked[r.date] ?? ""}
                     onChange={(e) =>
                       setPicked((p) => ({ ...p, [r.date]: e.target.value }))}
@@ -238,7 +238,7 @@ export default function SwapsClient({
           })}
 
           <input
-            className="mt-3 w-full rounded border border-sand bg-white px-2 py-1.5 text-[13px] text-ink"
+            className="mt-3 w-full rounded border border-sand bg-surface px-2 py-1.5 text-[13px] text-ink"
             placeholder="Why, briefly (optional)"
             value={note}
             onChange={(e) => setNote(e.target.value)}

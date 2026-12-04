@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { login } from "./actions"
-import StoreOpsLogo from "@/components/ui/StoreOpsLogo"
+import Lockup from "@/components/layout/Lockup"
 import { createClient } from "@/lib/supabase/client"
 
 export default function LoginForm() {
@@ -36,14 +36,18 @@ export default function LoginForm() {
     <div className="min-h-full bg-cream flex items-center justify-center px-4 py-10">
       <div className="relative w-full max-w-md">
         {/* Card */}
-        <div className="bg-white border border-sand rounded-card p-7">
+        <div className="bg-surface border border-sand rounded-card p-7">
           {/* Logo */}
           <div className="flex flex-col items-center mb-8">
-            <StoreOpsLogo size={48} showText={false} />
-            <h1 className="mt-4 text-xl font-medium text-ink">
-              Store Operations
-            </h1>
-            <p className="text-muted text-sm mt-1">Mimetta</p>
+            {/* The sign-in page is where somebody first sees which app this
+                is, so it gets the full lockup rather than a bare mark. */}
+            <Lockup />
+            {/* The lockup already says which app this is, so the heading
+                says what to DO rather than repeating the name. Tinos Italic
+                because it is a page title, which is the only place the kit
+                allows that face. */}
+            <h1 className="mt-5 font-title italic text-2xl text-ink">Sign in</h1>
+            <p className="text-muted text-sm mt-1">Mimetta Co., Ltd.</p>
           </div>
 
           {/* Form */}

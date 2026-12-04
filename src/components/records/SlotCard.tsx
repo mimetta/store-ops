@@ -35,8 +35,8 @@ export type SlotStatus =
 
 const CHIP: Record<SlotStatus, { label: string; cls: string }> = {
   missing:  { label: "Not uploaded", cls: "border-amber-30 text-amber-70 bg-amber-50" },
-  uploaded: { label: "Uploaded",     cls: "border-green-30 text-green-70 bg-green-50" },
-  matches:  { label: "Matches",      cls: "border-green-30 text-green-70 bg-green-50" },
+  uploaded: { label: "Uploaded",     cls: "border-good-50 text-good-70 bg-good-50" },
+  matches:  { label: "Matches",      cls: "border-good-50 text-good-70 bg-good-50" },
   differs:  { label: "Differs",      cls: "border-amber-30 text-amber-70 bg-amber-50" },
   "n/a":    { label: "No POS here",  cls: "border-sand text-subtle bg-panel" },
   closed:   { label: "",             cls: "" },
@@ -66,8 +66,8 @@ export default function SlotCard({
     <div className={`card card-pad ${shut ? "opacity-60" : ""}`}>
       <div className="flex items-baseline gap-2 mb-1 flex-wrap">
         <span className="text-[11px] text-subtle tabular-nums">{n}</span>
-        {shut && <span className="text-stone/60 self-center"><Icon d={LOCK_ICON} /></span>}
-        <h2 className={`text-[15px] font-medium flex-1 min-w-0 ${shut ? "text-stone/70" : ""}`}>
+        {shut && <span className="text-subtle self-center"><Icon d={LOCK_ICON} /></span>}
+        <h2 className={`text-[15px] font-medium flex-1 min-w-0 ${shut ? "text-muted" : ""}`}>
           {title}
         </h2>
         {requirement && (
@@ -80,7 +80,7 @@ export default function SlotCard({
           </span>
         )}
       </div>
-      <p className={`text-[13px] mb-3 ${shut ? "text-stone/60" : "text-muted"}`}>{blurb}</p>
+      <p className={`text-[13px] mb-3 ${shut ? "text-subtle" : "text-muted"}`}>{blurb}</p>
       {detail && <p className="text-[13px] text-ink mb-2 num-c">{detail}</p>}
       {children}
     </div>
