@@ -216,6 +216,14 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('119', '119', 'schema', 'weekday names, busiest day, and the other three',
+    to_regprocedure('public.bills_report(uuid,text,integer)') is not null
+    and to_regprocedure('public.cash_report(uuid,text,integer)') is not null
+    and to_regprocedure('public.keyed_day_report(uuid,text,integer)') is not null
+    -- The shape change, not just the new functions: 118's traffic_report
+    -- had no busiest_day, so its presence is what says 119 ran.
+    and pg_get_function_result('public.traffic_report(uuid,text,integer)'::regprocedure)
+          like '%busiest_day%'),
   ('118', '118', 'schema', 'a key-in page shows its own figures',
     to_regprocedure('public.traffic_report(uuid,text,integer)') is not null
     and to_regprocedure('public.report_buckets(text,integer,date)') is not null),

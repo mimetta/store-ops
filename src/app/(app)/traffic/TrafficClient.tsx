@@ -1,12 +1,16 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { saveDailyEntry } from "@/app/(app)/daily/actions"
-import { createClient } from "@/lib/supabase/client"
-import KeyInReport, {
-  type Period, type ReportRow,
-} from "@/components/records/KeyInReport"
+import KeyInReport from "@/components/records/KeyInReport"
+import {
+  useKeyInReport, type SharedRow,
+} from "@/components/records/useKeyInReport"
+
+interface TrafficRow extends SharedRow {
+  thai: number; foreign_visitors: number; total: number
+}
 
 export interface SavedDay { entry_date: string; thai: number | null; foreign: number | null }
 
@@ -41,45 +45,16 @@ export default function TrafficClient({
   // ── the figures, on the same page ──────────────────────────────────────
   //
   // Read through `traffic_report`, not assembled here: the bucketing, the
-  // open-days denominator and the empty-bucket rule are decisions, and a
-  // second copy in TypeScript is a second copy free to disagree. 118 is
-  // the only place that knows what a week is.
-  const supabase = createClient()
-  const [period, setPeriod] = useState<Period>("day")
-  const [rows, setRows] = useState<ReportRow[]>([])
-  const [reading, setReading] = useState(true)
-  const [reportFailed, setReportFailed] = useState(false)
-
-  const loadReport = useCallback(async (p: Period) => {
-    setReading(true); setReportFailed(false)
-    // rows: bounded — report_buckets caps at 60, whatever is asked for.
-    const { data, error } = await supabase.rpc("traffic_report", {
-      p_branch: branchId, p_period: p, p_buckets: p === "day" ? 30 : 12,
-    })
-    if (error) {
-      // A failed read must never render as an empty report. "Nothing was
-      // keyed" and "this did not load" look identical otherwise, and this
-      // project has shipped that confusion four times.
-      setReportFailed(true); setRows([]); setReading(false); return
-    }
-    setRows(((data ?? []) as {
-      bucket_start: string; bucket_label: string
-      thai: number; foreign_visitors: number; total: number
-      days_keyed: number; days_open: number
-    }[]).map((r) => ({
-      bucket_start: r.bucket_start,
-      bucket_label: r.bucket_label,
-      days_keyed: r.days_keyed,
-      days_open: r.days_open,
-      figures: { thai: r.thai, foreign: r.foreign_visitors, total: r.total },
-    })))
-    setReading(false)
-  }, [supabase, branchId])
-
-  // Re-read when the shop or the period changes, and after a save — the
-  // figure somebody just keyed must appear in the table under it, or the
-  // page is telling them two different things at once.
-  useEffect(() => { void loadReport(period) }, [loadReport, period])
+  // open-days denominator, the empty-bucket rule and "an unkeyed day is
+  // never the quietest" are all decisions, and a second copy in TypeScript
+  // is a second copy free to disagree. 118 and 119 are the only places that
+  // know what a week is.
+  const {
+    period, setPeriod, rows, reading, failed: reportFailed, reload,
+  } = useKeyInReport<TrafficRow>("traffic_report", branchId, (r) => ({
+    total: Number(r.total), thai: Number(r.thai),
+    foreign: Number(r.foreign_visitors),
+  }))
 
   const digits = (v: string, set: (s: string) => void) => {
     if (v === "" || /^\d{1,6}$/.test(v)) set(v)
@@ -112,7 +87,7 @@ export default function TrafficClient({
     // component; the report is fetched on the client, so without this the
     // table under the form would still show the old number — the screen
     // saying "Saved" and showing the previous figure in the same breath.
-    void loadReport(period)
+    void reload(period)
   }
 
   function go(key: string, value: string) {

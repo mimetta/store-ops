@@ -152,8 +152,112 @@ try {
   ok("asking for 5000 buckets returns 60", (huge ?? []).length === 60,
      `${(huge ?? []).length} — and well under PostgREST's 1,000 cap`)
 
+  // ══════════════════════════════════════════════════════════════════════
+  // THE OTHER THREE, each against figures it knows the answer to
+  // ══════════════════════════════════════════════════════════════════════
+  console.log("\n── the other three ─────────────────────────────────────────")
+
+  const D0 = (await db.query(`select business_today()::text d`)).rows[0].d
+  const D1 = (await db.query(`select (business_today() - 1)::text d`)).rows[0].d
+
+  // ── Bill by country ───────────────────────────────────────────────────
+  // `nationality` is a FOREIGN KEY to nationalities(code), and the codes
+  // are country names — 'thailand', 'japan' — not 'thai'/'foreign'. Those
+  // two are shop_traffic's door-count vocabulary and belong to a different
+  // table. Guessing cost one failed run; the codes were read from the
+  // catalogue.
+  await db.query(`delete from bill_nationalities where branch_id=$1 and entry_date in ($2,$3)`,
+    [ka.branch_id, D0, D1])
+  await db.query(
+    `insert into bill_nationalities (branch_id, entry_date, nationality, bills, recorded_by)
+     values ($1,$2,'thailand',7,$4), ($1,$2,'japan',3,$4), ($1,$3,'thailand',5,$4)`,
+    [ka.branch_id, D0, D1, ka.id])
+  const { data: bills, error: bErr } = await sb.rpc("bills_report", {
+    p_branch: ka.branch_id, p_period: "day", p_buckets: 2 })
+  ok("bills_report: today is 10 bills across 2 countries",
+     !bErr && Number(bills?.[0]?.bills) === 10 && Number(bills?.[0]?.countries) === 2,
+     bErr ? bErr.message : `${bills?.[0]?.bills} bills, ${bills?.[0]?.countries} countries`)
+
+  // The INVARIANTS, not the identities. The first version asserted "today
+  // is the busiest and yesterday the quietest" and failed against correct
+  // code: this week already held other bills (30 Nov, 15 of them), so the
+  // report rightly named a day the probe had not seeded. A test that only
+  // passes on an empty week is a test about the week, not about the code.
+  //
+  // The precise "an unkeyed day is never named" rule is proved in 119's
+  // verify block, where the branch and the week are both controlled.
+  const { data: billWk } = await sb.rpc("bills_report", {
+    p_branch: ka.branch_id, p_period: "week", p_buckets: 1 })
+  const wkRow = billWk?.[0]
+  ok("…and the week names a busiest and a quietest day",
+     !!wkRow?.busiest_day && !!wkRow?.quietest_day,
+     `busiest ${wkRow?.busiest_day} (${wkRow?.busiest_total}), ` +
+     `quietest ${wkRow?.quietest_day} (${wkRow?.quietest_total})`)
+  ok("…the busiest is not smaller than the quietest",
+     Number(wkRow?.busiest_total) >= Number(wkRow?.quietest_total),
+     `${wkRow?.busiest_total} >= ${wkRow?.quietest_total}`)
+
+  // Both named days must HAVE rows. This is the real content of "an unkeyed
+  // day is never the quietest", asked of whatever the week happens to hold.
+  const { rows: named } = await db.query(
+    `select count(*)::int n from bill_nationalities
+      where branch_id = $1 and entry_date in ($2, $3)`,
+    [ka.branch_id, wkRow?.busiest_day, wkRow?.quietest_day])
+  ok("…and BOTH named days have bills keyed against them", named[0].n > 0,
+     `${named[0].n} row(s) on those two days — an unkeyed day cannot be named`)
+
+  // ── Cash ──────────────────────────────────────────────────────────────
+  await db.query(`delete from pos_money_records where branch_id=$1 and record_date=$2`,
+    [ka.branch_id, D0])
+  await db.query(
+    `insert into pos_money_records (branch_id, recorded_by, record_date, denom_1000, pay_cash)
+     values ($1,$2,$3,5,4000)`, [ka.branch_id, ka.id, D0])
+  const { data: cash, error: cErr } = await sb.rpc("cash_report", {
+    p_branch: ka.branch_id, p_period: "day", p_buckets: 1 })
+  ok("cash_report: counted 5000, POS said 4000, difference 1000",
+     !cErr && Number(cash?.[0]?.counted) === 5000
+       && Number(cash?.[0]?.pos_said) === 4000
+       && Number(cash?.[0]?.difference) === 1000,
+     cErr ? cErr.message
+          : `${cash?.[0]?.counted} / ${cash?.[0]?.pos_said} / ${cash?.[0]?.difference}`)
+
+  // ── Key in the day ────────────────────────────────────────────────────
+  await db.query(`delete from daily_sales_value where branch_id=$1 and entry_date=$2`,
+    [ka.branch_id, D0])
+  await db.query(
+    `insert into daily_sales_value (branch_id, entry_date, total_sales, vip_sales, total_bills, recorded_by)
+     values ($1,$2,12345,0,9,$3)`, [ka.branch_id, D0, ka.id])
+  const { data: kd, error: kErr } = await sb.rpc("keyed_day_report", {
+    p_branch: ka.branch_id, p_period: "day", p_buckets: 1 })
+  ok("keyed_day_report: 12,345 taken over 9 bills",
+     !kErr && Number(kd?.[0]?.takings) === 12345 && Number(kd?.[0]?.bills) === 9,
+     kErr ? kErr.message : `${kd?.[0]?.takings} over ${kd?.[0]?.bills} bills`)
+
+  // ── all four refuse a shop that is not yours ──────────────────────────
+  // The guard is per function, so testing one proves one.
+  for (const fn of ["bills_report", "cash_report", "keyed_day_report"]) {
+    const { error } = await sb.rpc(fn, {
+      p_branch: other.id, p_period: "day", p_buckets: 1 })
+    ok(`${fn} refuses a shop that is not theirs`, !!error,
+       error?.message ?? "NOT REFUSED")
+  }
+
 } finally {
   await db.query(`delete from shop_traffic where visitor_count = $1`, [MARK])
+  // Everything the three blocks above seeded, by identity.
+  const { rows: [me] } = await db.query(
+    `select id, branch_id from profiles where email = 'ka@storeops-uat.invalid'`)
+  if (me) {
+    await db.query(
+      `delete from bill_nationalities where branch_id=$1 and entry_date >= business_today() - 1
+         and bills in (7,3,5)`, [me.branch_id])
+    await db.query(
+      `delete from pos_money_records where branch_id=$1 and record_date = business_today()
+         and total_amount = 5000 and pay_cash = 4000`, [me.branch_id])
+    await db.query(
+      `delete from daily_sales_value where branch_id=$1 and entry_date = business_today()
+         and total_sales = 12345 and total_bills = 9`, [me.branch_id])
+  }
   const { rows: [left] } = await db.query(
     `select count(*)::int n from shop_traffic where visitor_count = $1`, [MARK])
   console.log(`\n  (probe rows left behind: ${left.n})`)

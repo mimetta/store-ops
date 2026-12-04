@@ -1,6 +1,14 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
+import KeyInReport from "@/components/records/KeyInReport"
+import {
+  useKeyInReport, type SharedRow,
+} from "@/components/records/useKeyInReport"
+
+interface CashRow extends SharedRow {
+  counted: number; pos_said: number; difference: number
+}
 import { createClient } from "@/lib/supabase/client"
 import { SHOP_STORE_TYPES } from "@/lib/branches"
 import { useProfile } from "@/lib/hooks"
@@ -60,6 +68,21 @@ export default function PosMoneyPage() {
 
   const [branches, setBranches]             = useState<RetailBranch[]>([])
   const [selectedBranch, setSelectedBranch] = useState("")
+
+  // ── the figures, on the same page ──────────────────────────────────────
+  // `counted` is what was in the drawer, `pos_said` is what the till
+  // claimed, and the difference is the reason anybody counts at all. The
+  // DIFFERENCE leads, not the total: this screen exists to surface
+  // disagreement, and a big counted figure with the variance in column
+  // three buries the one number worth looking at.
+  const {
+    period, setPeriod, rows: reportRows, reading: reportReading,
+    failed: reportFailed, reload: reloadReport,
+  } = useKeyInReport<CashRow>("cash_report", selectedBranch, (r) => ({
+    difference: Number(r.difference),
+    counted: Number(r.counted),
+    pos_said: Number(r.pos_said),
+  }))
   const [date, setDate]                     = useState(bangkokToday())
   const [counts, setCounts]                 = useState<DenomCounts>(emptyDenoms())
   const [savedRecord, setSavedRecord]       = useState<{ total_amount: number } | null>(null)
@@ -139,6 +162,10 @@ export default function PosMoneyPage() {
     }
     setSaving(false)
     await loadData()
+    // And the figures under the form. `loadData` re-reads this screen's own
+    // state; the report is a separate call, so without this the table would
+    // still show the previous count while the toast says "saved".
+    await reloadReport(period)
   }
 
   function showToast(msg: string) {
@@ -346,6 +373,27 @@ export default function PosMoneyPage() {
           {toast}
         </div>
       )}
+
+      {/* Only once a shop is chosen — `cash_report` refuses an empty branch
+          id, and a report for "no shop" is not a thing. */}
+      {selectedBranch && (reportFailed ? (
+        <div className="note note-a mt-6">
+          The figures could not be read. Nothing you counted has been lost.
+        </div>
+      ) : (
+        <KeyInReport
+          title="Cash counted"
+          period={period}
+          onPeriod={setPeriod}
+          busy={reportReading}
+          rows={reportRows}
+          columns={[
+            { key: "difference", label: "Difference", money: true, lead: true },
+            { key: "counted", label: "Counted", money: true },
+            { key: "pos_said", label: "POS said", money: true },
+          ]}
+        />
+      ))}
     </div>
   )
 }

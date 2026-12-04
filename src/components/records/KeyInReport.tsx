@@ -41,6 +41,15 @@ export interface ReportRow {
   days_open: number
   /** Column key → value. Null means not keyed, which is not zero. */
   figures: Record<string, number | null>
+  /**
+   * The busiest and quietest KEYED day inside this bucket, on the week and
+   * month views. Null on the day view — a day has no days inside it.
+   *
+   * An unkeyed day can never appear here: 119 takes them over days that
+   * have a row, so a blank form is never named the shop's worst day.
+   */
+  busiest?: { day: string; total: number } | null
+  quietest?: { day: string; total: number } | null
 }
 
 export interface ReportColumn {
@@ -83,6 +92,12 @@ export default function KeyInReport({
   // Twelve is a year of months, a quarter of weeks, or a fortnight of days —
   // enough to see a shape without a scroll on a phone.
   const shown = showAll ? rows : rows.slice(0, 12)
+
+  /** "Sat 29 Nov" — the weekday is the point, the date is the anchor. */
+  const dayName = (iso: string) =>
+    new Date(iso + "T00:00:00").toLocaleDateString("en-GB", {
+      weekday: "short", day: "numeric", month: "short",
+    })
 
   const fmt = (v: number | null, money?: boolean) => {
     if (v === null) return "—"
@@ -155,10 +170,28 @@ export default function KeyInReport({
               <tbody>
                 {shown.map((r) => {
                   const nothing = r.days_keyed === 0
+                  // One keyed day is both the busiest and the quietest,
+                  // which is true and useless — so neither is drawn. SQL
+                  // returns the fact; the screen decides whether it is
+                  // worth showing, which is a presentation choice and
+                  // belongs here rather than hidden in a function.
+                  const pattern =
+                    r.busiest && r.quietest && r.busiest.day !== r.quietest.day
+                      ? r.busiest : null
                   return (
                     <tr key={r.bucket_start} className="border-b border-hairline last:border-0">
                       <td className="px-4 py-2.5 text-ink whitespace-nowrap">
                         {r.bucket_label}
+                        {pattern && r.quietest && (
+                          <span className="mt-0.5 block text-[11px] text-subtle">
+                            {/* The pattern somebody can act on: if Monday is
+                                always the quiet one, that is a rota
+                                decision. Named days, not just figures —
+                                "Sat" is actionable, "the 29th" is not. */}
+                            busiest {dayName(pattern.day)} · quietest{" "}
+                            {dayName(r.quietest.day)}
+                          </span>
+                        )}
                       </td>
                       {columns.map((c) => (
                         <td

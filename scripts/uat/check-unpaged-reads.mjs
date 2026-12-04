@@ -241,7 +241,13 @@ const RPC = {
   //
   // Bill by country, Cash and Key in the day take the same signature and
   // the same bound when they land.
+  // All four take the same signature and the same bound. Listed separately
+  // rather than as one entry, because a declaration that covers four things
+  // is one somebody changes for one of them.
   traffic_report: "one row per bucket — 60 max, clamped in report_buckets",
+  bills_report: "one row per bucket — 60 max, clamped in report_buckets",
+  cash_report: "one row per bucket — 60 max, clamped in report_buckets",
+  keyed_day_report: "one row per bucket — 60 max, clamped in report_buckets",
 
   // ── 114: the notification pair. BOTH are bounded in SQL, not here ────
   //

@@ -6943,11 +6943,44 @@ export type Database = {
       }
       auth_branch_id: { Args: never; Returns: string }
       auth_portal_role: { Args: never; Returns: string }
+      bills_report: {
+        Args: { p_branch: string; p_buckets?: number; p_period?: string }
+        Returns: {
+          bills: number
+          bucket_label: string
+          bucket_start: string
+          busiest_day: string
+          busiest_total: number
+          countries: number
+          days_keyed: number
+          days_open: number
+          quietest_day: string
+          quietest_total: number
+          total: number
+        }[]
+      }
       branch_has_erp_balance: { Args: { p_branch: string }; Returns: boolean }
       branch_is_pos_fed: { Args: { p_branch: string }; Returns: boolean }
       business_today: { Args: never; Returns: string }
       caller_owns: { Args: { p_rel: unknown }; Returns: boolean }
       can_access_branch: { Args: { target: string }; Returns: boolean }
+      cash_report: {
+        Args: { p_branch: string; p_buckets?: number; p_period?: string }
+        Returns: {
+          bucket_label: string
+          bucket_start: string
+          busiest_day: string
+          busiest_total: number
+          counted: number
+          days_keyed: number
+          days_open: number
+          difference: number
+          pos_said: number
+          quietest_day: string
+          quietest_total: number
+          total: number
+        }[]
+      }
       check_function_version: {
         Args: { p_function: string; p_migration: string }
         Returns: undefined
@@ -7058,6 +7091,23 @@ export type Database = {
       }
       is_swap_counterparty: { Args: { p_request: string }; Returns: boolean }
       is_swap_requester: { Args: { p_request: string }; Returns: boolean }
+      keyed_day_report: {
+        Args: { p_branch: string; p_buckets?: number; p_period?: string }
+        Returns: {
+          bills: number
+          bucket_label: string
+          bucket_start: string
+          busiest_day: string
+          busiest_total: number
+          days_keyed: number
+          days_open: number
+          quietest_day: string
+          quietest_total: number
+          takings: number
+          total: number
+          vip: number
+        }[]
+      }
       lapse_expired_shift_swap_days: { Args: never; Returns: number }
       mark_not_worked: {
         Args: { p_reason: string; p_schedule: string }
@@ -7345,9 +7395,13 @@ export type Database = {
         Returns: {
           bucket_label: string
           bucket_start: string
+          busiest_day: string
+          busiest_total: number
           days_keyed: number
           days_open: number
           foreign_visitors: number
+          quietest_day: string
+          quietest_total: number
           thai: number
           total: number
         }[]

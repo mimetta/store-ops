@@ -23,6 +23,14 @@
  */
 
 import { useEffect, useState, useTransition } from "react"
+import KeyInReport from "@/components/records/KeyInReport"
+import {
+  useKeyInReport, type SharedRow,
+} from "@/components/records/useKeyInReport"
+
+interface KeyedDayRow extends SharedRow {
+  takings: number; bills: number; vip: number
+}
 import { useRouter } from "next/navigation"
 import { saveKeyedDay, removeNpdLine } from "./actions"
 
@@ -69,6 +77,19 @@ export default function DayClient({
   earlierUnits: { name: string; units: number }[]
 }) {
   const router = useRouter()
+
+  // ── the figures, on the same page ──────────────────────────────────────
+  // VIP is carried but NOT given a column. These shops give no VIP
+  // discounts at all (the 2026-12-01 decision), so the column would read 0
+  // on every row for ever — and a column that is always zero is one
+  // somebody eventually fills in. The figure is in the report for the day
+  // somebody needs it; the screen does not ask about it.
+  const {
+    period, setPeriod, rows: reportRows, reading: reportReading,
+    failed: reportFailed, reload: reloadReport,
+  } = useKeyInReport<KeyedDayRow>("keyed_day_report", branchId, (r) => ({
+    takings: Number(r.takings), bills: Number(r.bills),
+  }))
   const [busy, start] = useTransition()
   const [total, setTotal] = useState("")
   const [bills, setBills] = useState("")
@@ -129,6 +150,7 @@ export default function DayClient({
           `${r.npdRows ? `, ${r.npdRows} new-product line${r.npdRows === 1 ? "" : "s"}` : ""}.`,
       })
       router.refresh()
+      void reloadReport(period)
     })
   }
 
@@ -137,6 +159,7 @@ export default function DayClient({
       const r = await removeNpdLine(branchId, date, productId)
       if (!r.ok) { setMsg({ ok: false, text: r.error ?? "That did not save." }); return }
       router.refresh()
+      void reloadReport(period)
     })
   }
 
@@ -440,6 +463,29 @@ export default function DayClient({
         >
           {busy ? "Saving…" : "Save the day"}
         </button>
+      )}
+
+      {reportFailed ? (
+        <div className="note note-a mt-6">
+          The figures could not be read. Nothing you keyed has been lost.
+        </div>
+      ) : (
+        <KeyInReport
+          title="What the shop took"
+          period={period}
+          onPeriod={setPeriod}
+          busy={reportReading}
+          rows={reportRows}
+          columns={[
+            { key: "takings", label: "Takings", money: true, lead: true },
+            { key: "bills", label: "Bills" },
+          ]}
+          onEdit={(day) => {
+            const next = new URLSearchParams(window.location.search)
+            next.set("date", day)
+            router.push(`/records/day?${next.toString()}`)
+          }}
+        />
       )}
     </div>
   )

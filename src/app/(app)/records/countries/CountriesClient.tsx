@@ -1,6 +1,14 @@
 "use client"
 
 import { useState, useMemo } from "react"
+import KeyInReport from "@/components/records/KeyInReport"
+import {
+  useKeyInReport, type SharedRow,
+} from "@/components/records/useKeyInReport"
+
+interface BillsRow extends SharedRow {
+  bills: number; countries: number; total: number
+}
 import { useRouter } from "next/navigation"
 import { saveDailyEntry } from "@/app/(app)/daily/actions"
 
@@ -43,6 +51,17 @@ export default function CountriesClient({
   posExport: boolean
 }) {
   const router = useRouter()
+
+  // ── the figures, on the same page ──────────────────────────────────────
+  // Renamed on the way out: this screen already has `rows` (the countries
+  // being keyed), and two different `rows` in one component is how the
+  // wrong one gets rendered.
+  const {
+    period, setPeriod, rows: reportRows, reading, failed: reportFailed, reload,
+  } = useKeyInReport<BillsRow>("bills_report", branchId, (r) => ({
+    bills: Number(r.bills), countries: Number(r.countries),
+  }))
+
   const [rows, setRows] = useState<{ code: string; bills: string }[]>(
     saved.length ? saved.map((s) => ({ code: s.nationality, bills: String(s.bills) })) : [])
   const [search, setSearch] = useState("")
@@ -92,6 +111,10 @@ export default function CountriesClient({
     if (!r.ok) { setMsg({ tone: "err", text: r.error ?? "That was refused and gave no reason." }); return }
     setMsg({ tone: "ok", text: `Saved ${bills.length} countr${bills.length === 1 ? "y" : "ies"} for ${date}.` })
     router.refresh()
+    // And the figures under the form, which are a separate read — without
+    // this the table would still show the previous count while the screen
+    // says it saved.
+    void reload(period)
   }
 
   function go(key: string, value: string) {
@@ -237,6 +260,29 @@ export default function CountriesClient({
           </table>
         )}
       </div>
+
+      {reportFailed ? (
+        <div className="note note-a mt-6">
+          The figures could not be read, so there is no table below for a
+          reason that has nothing to do with your keying. Nothing you saved
+          has been lost.
+        </div>
+      ) : (
+        <KeyInReport
+          title="Bills by country"
+          period={period}
+          onPeriod={setPeriod}
+          busy={reading}
+          rows={reportRows}
+          columns={[
+            { key: "bills", label: "Bills", lead: true },
+            // A week of 400 bills from two countries is a different week
+            // from 400 across twenty, and only this column says which.
+            { key: "countries", label: "Countries" },
+          ]}
+          onEdit={(day) => go("date", day)}
+        />
+      )}
     </div>
   )
 }

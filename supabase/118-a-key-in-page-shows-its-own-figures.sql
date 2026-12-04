@@ -64,12 +64,23 @@ end $$;
 -- rather than four. Weeks start MONDAY (date_trunc's own definition, and
 -- the one a roster already uses); months start on the 1st; a day is itself.
 
+-- 066: report_buckets is written by this file and by 119, which changes
+-- the day LABEL to carry a weekday name. Re-applying 118 on top of 119
+-- would quietly take the weekday back out — no error, nothing missing, and
+-- a column of bare dates where there were weekdays an hour ago.
+do $g118_buckets$ begin
+  if to_regprocedure('public.check_function_version(text,text)') is not null then
+    perform public.check_function_version('report_buckets', '118');
+  end if;
+end $g118_buckets$;
+
 create or replace function public.report_buckets(
   p_period text, p_buckets int, p_today date default null)
 returns table (bucket_start date, bucket_end date, bucket_label text)
 language sql
 stable
 as $$
+  -- fn-version: 118
   with bounds as (
     select coalesce(p_today, public.business_today()) as today,
            -- Capped at 60. A screen asking for 500 months is a bug, and an
