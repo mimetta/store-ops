@@ -159,8 +159,32 @@ check(gapTodos.length > 0, "a manager is told about the gaps",
   `${gapTodos.length} in the next 7 days`)
 check(gapTodos.every((t) => t.href === "/shifts?tab=coverage"),
   "…and every one links to the Coverage tab")
-check(gapTodos.every((t) => /^Nobody rostered at .+ on /.test(t.label)),
-  "…naming the shop and the day", gapTodos[0]?.label ?? "")
+// 122: ONE row per shop. 121 emitted one per shop per DAY, which put 28
+// near-identical lines on Notifications and buried everything else.
+check(gapTodos.every((t) => /^.+: nobody rostered on /.test(t.label)),
+  "…each naming its shop and how many days", gapTodos[0]?.label ?? "")
+// `grid` above is the SEPTEMBER range, chosen to contain shut days. The
+// to-dos cover the next SEVEN days. Comparing the two would compare
+// different windows and match only by luck, so this reads its own.
+await db.query("begin")
+await db.query(
+  `select set_config('request.jwt.claims',
+     json_build_object('sub','${mgr}','role','authenticated')::text, true)`)
+await db.query("set local role authenticated")
+const week = (await db.query(
+  `select branch_name, on_date, is_gap from coverage_grid(
+     business_today(), business_today() + 6)`)).rows
+await db.query("rollback")
+const shopsWithGaps = new Set(week.filter((r) => r.is_gap).map((r) => r.branch_name))
+const gapDays = week.filter((r) => r.is_gap).length
+check(gapTodos.length === shopsWithGaps.size,
+  "one to-do per SHOP with a gap, not one per day",
+  `${gapTodos.length} to-do(s) for ${shopsWithGaps.size} shop(s)`)
+// The control: with one gap-day per shop, grouped and ungrouped give the
+// same answer and the assertion above passes against the code it rejects.
+check(gapDays > shopsWithGaps.size,
+  "control: at least one shop has SEVERAL gap days this week",
+  `${gapDays} gap day(s) over ${shopsWithGaps.size} shop(s)`)
 
 const ka = (await db.query(
   "select id from profiles where portal_role = 'ka' limit 1")).rows[0].id

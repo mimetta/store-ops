@@ -216,6 +216,12 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  -- 122 changes a function BODY and nothing else, so there is no new
+  -- artefact to look for. The version marker is the only trace it leaves —
+  -- which is exactly what 066's markers are for.
+  ('122', '122', 'schema', 'one roster-gap to-do per shop, not per shop per day',
+    pg_get_functiondef('public.my_todos()'::regprocedure)
+      like '%fn-version: 122%'),
   ('121', '121', 'schema', 'nobody rostered on a day the shop is open is a gap',
     to_regprocedure('public.coverage_grid(date,date)') is not null
     -- The to-do arm is the half a new function alone would not prove: 121
