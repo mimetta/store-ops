@@ -223,7 +223,19 @@ export default function DailyEntry({
   }
 
   const go = (b?: string, d?: string) =>
-    router.push(`/daily?branch=${b ?? branch.id}&date=${d ?? date}`)
+    // `/records/products`, not `/daily`: /daily is a redirect stub now and
+    // `redirect()` drops the query string, so this pushed a branch and a
+    // date that never arrived. The same fault that killed Overview's period
+    // filter.
+    //
+    // NOTE: nothing imports this component. `grep -rn DailyEntry src/`
+    // returns only this file — the combined end-of-day form it belonged to
+    // was split into Traffic, Bill by country, Cash and Key in the day, and
+    // only its sibling `actions.ts` survived. It is fixed rather than
+    // deleted because removing 446 lines is the owner's call, not a
+    // side-effect of a bug hunt; but it is dead, and worth saying so here
+    // so the next person does not debug it.
+    router.push(`/records/products?branch=${b ?? branch.id}&date=${d ?? date}`)
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto">

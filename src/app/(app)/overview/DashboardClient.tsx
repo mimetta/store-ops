@@ -154,7 +154,21 @@ export default function DashboardClient({
     if (next.to ?? (period === "custom" ? to : null)) p.set("to", next.to ?? to)
     const b = next.branch === undefined ? selectedBranch : next.branch
     if (b) p.set("branch", b)
-    router.push(`/dashboard?${p.toString()}`)
+    // `/overview`, NOT `/dashboard`.
+    //
+    // THE BUG: the Overview/Dashboard merge moved this page to /overview and
+    // left /dashboard as a redirect stub — and `redirect()` DROPS THE QUERY
+    // STRING. So every period change pushed /dashboard?period=day, bounced
+    // to /overview with no params, and the page fell back to its default.
+    //
+    // The default is `month`, which is why Month was the only period that
+    // appeared to work: it was never actually being applied, it was just
+    // what you get when nothing is. Day and Week were silently discarded.
+    //
+    // Nothing failed. No error, no 404 — the screen simply kept showing the
+    // same figures, which is the worst kind of broken because it looks like
+    // the data is the same rather than the control being dead.
+    router.push(`/overview?${p.toString()}`)
   }
 
   /** Arrows step by the length of the window, whatever that is. */
