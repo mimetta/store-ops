@@ -114,20 +114,112 @@ check(can(ka, "sales.manual"),
 // Membership & review is GONE: new members come from the CRM now, so a KA
 // no longer keys either count. The table and its rows are kept; only the
 // screen and the asking are removed.
-const dailyKeyIns = ["/records/countries", "/traffic", "/pos-money"]
-for (const href of dailyKeyIns) {
-  const reachable = tabbar.find((t) => t.href === href) ?? sidebar.find((e) => e.href === href)
-  check(!!reachable && canAny(ka, reachable.needs),
-        `a KA can reach ${href}`,
-        reachable ? reachable.needs.join(", ") : "not in the nav at all")
-}
-const billByCountry = tabbar.find((t) => t.href === "/records/countries")
-check(!!billByCountry && canAny(ka, billByCountry.needs),
-      "…and Bill by country is one of the KA's PRIMARY tabs",
-      billByCountry ? "present" : "not in the tab bar at all")
+// ── TWO TAPS, WHICH IS THE ACTUAL REQUIREMENT ────────────────────────────
+//
+// The bar is now a fixed five — Overview, Roster, Notifications, Customer
+// feedback, More — for everybody, so the daily key-ins are no longer tabs.
+// "Not a tab" is fine; "hard to get to" is not. The rule the owner set is
+// TWO TAPS, and a to-do link counts.
+//
+// Three routes to a screen, and this counts all three rather than only the
+// one that used to exist:
+//
+//   1 tap   it IS a primary tab
+//   2 taps  More, then the item
+//   2 taps  Notifications, then its to-do link — and this is the better
+//           one, because the to-do already knows which day is missing
+//
+// The to-do hrefs are read out of the MIGRATION, not restated here. They
+// live in SQL, which is exactly why four of them pointed at the wrong
+// screen for two migrations before anybody noticed (117). A list copied
+// into this file would agree with itself and prove nothing.
+const todoSql = (() => {
+  const dir = "supabase"
+  const writers = readdirSync(dir)
+    .filter((f) => /^\d{3}.*\.sql$/.test(f))
+    .filter((f) => /create\s+or\s+replace\s+function\s+public\.my_todos/i
+      .test(readFileSync(join(dir, f), "utf8")))
+    .sort()
+  if (!writers.length) return ""
+  const raw = readFileSync(join(dir, writers[writers.length - 1]), "utf8")
+    .replace(/^\s*--.*$/gm, "")          // its own comments name the OLD hrefs
+  const body = /create\s+or\s+replace\s+function\s+public\.my_todos[\s\S]*?(\$[a-z0-9_]*\$)([\s\S]*?)\1/i
+    .exec(raw)
+  return body ? body[2] : ""
+})()
+const todoHrefs = new Set(
+  [...todoSql.matchAll(/'(\/[A-Za-z0-9/_-]*)'/g)].map((m) => m[1]))
 
-// Nothing a KA can reach may still say "End of day". A grep of the nav is
-// the cheap half; exercise-training-path fetches the pages as a real KA.
+check(todoHrefs.size > 0,
+      "the to-do links were read out of the migration",
+      `${todoHrefs.size} href(s) — not a list restated in this test`)
+
+/**
+ * The nav's own rule: NO `needs` means everyone, which is how Overview and
+ * Notifications are declared.
+ *
+ * `canAny(who, [])` is `[].some(...)` — FALSE — so using it alone reports
+ * the two ungated tabs as invisible to every role. The first version of the
+ * per-role assertion below did exactly that and failed all seven roles
+ * against a correct bar. Same shape as the three-answer gate: absent is not
+ * the same as no.
+ */
+const allowed = (who: { portal_role: Role }, needs: Capability[]) =>
+  needs.length === 0 || canAny(who, needs)
+
+/** How many taps for this person to reach this href, or Infinity. */
+function taps(who: { portal_role: Role }, href: string): number {
+  const primary = tabbar.find((t) => t.href === href)
+  if (primary && allowed(who, primary.needs)) return 1
+  const inMore = sidebar.find((e) => e.href === href)
+  if (inMore && allowed(who, inMore.needs)) return 2       // More, then it
+  if (todoHrefs.has(href)) return 2                        // Notifications, then it
+  return Infinity
+}
+
+// The two the owner named. A KA keys these daily and they are now in More.
+for (const [href, what] of [
+  ["/sales/import", "Import"],
+  ["/records/day", "Key in the day"],
+] as const) {
+  const n = taps(ka, href)
+  check(n <= 2, `a KA reaches ${what} in two taps or fewer`,
+        n === 1 ? "a tab" : n === 2
+          ? `More → ${what}${todoHrefs.has(href) ? ", or Notifications → its to-do" : ""}`
+          : "NOT REACHABLE")
+}
+
+// And the rest of the daily key-ins, which were tabs before this change and
+// must not have become unreachable by losing that.
+for (const href of ["/records/countries", "/traffic", "/pos-money"]) {
+  const n = taps(ka, href)
+  check(n <= 2, `a KA still reaches ${href} in two taps or fewer`,
+        n === Infinity ? "NOT REACHABLE" : `${n} tap(s)`)
+}
+
+// ── the bar is the SAME five for everyone who can use them ───────────────
+//
+// Roster is the one gate left: shifts.view_own is ka and supervisor,
+// shifts.manage is admin, manager, people and supervisor — so logistics and
+// marketing hold neither and the page refuses them. They get four tabs and
+// More rather than a button that always says no. Asserted so the exception
+// is visible and counted rather than discovered on a phone.
+const BAR = ["Overview", "Roster", "Notifications", "Feedback"]
+check(tabbar.map((t) => t.label).join(",") === BAR.join(","),
+      "the phone bar is the agreed four plus More",
+      tabbar.map((t) => t.label).join(" · ") + " · More")
+
+for (const role of ROLES) {
+  const who = { portal_role: role } as { portal_role: Role }
+  const visible = tabbar.filter((t) => allowed(who, t.needs)).map((t) => t.label)
+  const expected = role === "logistics" || role === "marketing"
+    ? BAR.filter((l) => l !== "Roster")
+    : BAR
+  check(visible.join(",") === expected.join(","),
+        `${role} sees ${expected.length} tab(s) + More`,
+        visible.join(" · ") || "(none)")
+}
+
 const staleLabel = [...tabbar, ...sidebar].find((e) => e.label === "End of day")
 check(!staleLabel, "no nav entry is still labelled End of day",
       staleLabel ? `${staleLabel.label} -> ${staleLabel.href}` : "none")

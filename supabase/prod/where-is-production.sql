@@ -216,6 +216,9 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('117', '117', 'schema', 'the to-do links point at real screens',
+    pg_get_functiondef('public.my_todos'::regproc) like '%''/sales/import''%'
+    and pg_get_functiondef('public.my_todos'::regproc) not like '%''/daily''%'),
   ('116', '116', 'schema', 'real closing times, shops with nobody in them',
     exists (select 1 from information_schema.columns
              where table_schema='public' and table_name='branches'

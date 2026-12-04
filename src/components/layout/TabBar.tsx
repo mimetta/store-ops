@@ -44,20 +44,47 @@ interface Tab {
  * The four that earn a permanent place: what a KA does on the floor.
  * Everything else — including the rest of the sidebar — is in More.
  */
+/**
+ * The five tabs, the same five for everybody.
+ *
+ * ── WHAT CHANGED AND WHY ──────────────────────────────────────────────────
+ *
+ * The bar used to be a capability-filtered slice of whatever seemed most
+ * used — Bill by country, Deliveries, Feedback — so two roles saw a
+ * different bar from each other and nobody could be told "it is the third
+ * one along". Now it is a fixed shelf: Overview, Roster, Notifications,
+ * Customer feedback, More. Everything else lives in More.
+ *
+ * ── THE ONE GATE LEFT, AND WHY IT IS NOT A BETRAYAL OF "EVERY ROLE" ───────
+ *
+ * Roster keeps its capability check. `shifts.view_own` is held by ka and
+ * supervisor and `shifts.manage` by admin, manager, people and supervisor —
+ * so **logistics and marketing hold neither** and the page refuses them.
+ *
+ * Showing them the tab anyway would be a fixed bar bought with a dead
+ * button: tap it, get told no, every time. They see four tabs and More.
+ * Whether those two roles should be rostered at all is a capability
+ * question and a migration, raised with the owner rather than decided here.
+ *
+ * ── TWO TAPS ──────────────────────────────────────────────────────────────
+ *
+ * Moving the daily key-ins into More does NOT bury them. More is one tap
+ * and the item is the second, and Notifications is one tap with its to-do
+ * link the second — and a to-do link is the better of the two, because it
+ * arrives already knowing which day is missing. `tests/phone-reach.test.ts`
+ * asserts the two-tap reach for a KA rather than leaving it to confidence;
+ * the last nav bug here was arithmetic in a `.slice(0, 5)` that nobody had
+ * written a test for.
+ */
 const PRIMARY: Tab[] = [
-  // Left UNGATED, as Home always was: /dashboard has no capability check of
-  // its own, and RLS scopes every figure on it to the branches you may see.
+  // Ungated, as it always was: /overview has no capability check of its own
+  // and RLS scopes every figure on it to the shops you may see.
   { label: "Overview", href: "/overview", d: "M3 13h8V3H3zM13 21h8V11h-8zM13 7h8V3h-8zM3 21h8v-4H3z" },
-  // Was "End of day", pointing at the combined form. That form is now the
-  // UNITS entry for a branch with no POS, and the phone bar was the one
-  // place still carrying the old name — which is why "End of day" appeared
-  // on every page a KA opened, including Traffic.
-  { label: "Bill by country", href: "/records/countries", d: "M17 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2 M10 11a4 4 0 100-8 4 4 0 000 8 M22 21v-2a4 4 0 00-3-3.87 M16 3.13a4 4 0 010 7.75", needs: ["traffic"] },
-  // Was Stock (/count) and Receive (/receiving). Both are CLOSED for this
-  // stage, and two dead tabs out of four on a phone is worse than the
-  // five-tab slice that caused the last nav bug. Delivery schedule takes
-  // the slot because it is where a KA now checks a delivery in.
-  { label: "Deliveries", href: "/deliveries", d: "M1 3h15v13H1z M16 8h4l3 3v5h-7V8 M5.5 18.5a2 2 0 100-4 2 2 0 000 4 M18.5 18.5a2 2 0 100-4 2 2 0 000 4", needs: ["receiving", "delivery.schedule"] },
+  { label: "Roster", href: "/shifts", d: "M3 3h18v18H3z M3 9h18 M9 21V9", needs: ["shifts.manage", "shifts.view_own"] },
+  // Ungated for the same reason as Overview: every row is addressed to the
+  // signed-in person at write time and every to-do is scoped inside
+  // my_todos(). A gate here would be a second opinion free to drift.
+  { label: "Notifications", href: "/notifications", d: "M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 01-3.46 0" },
   { label: "Feedback", href: "/feedback", d: "M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z", needs: ["feedback.record"] },
 ]
 
