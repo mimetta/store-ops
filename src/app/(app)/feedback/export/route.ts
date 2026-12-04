@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import * as XLSX from "xlsx"
 import { createClient } from "@/lib/supabase/server"
-import { readAll } from "@/lib/supabase/read-all"
+import { readAll, readByKeys } from "@/lib/supabase/read-all"
 import { can } from "@/lib/permissions"
 import type { Profile } from "@/types/database"
 
@@ -108,13 +108,29 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .range(from, to))
 
-  // Who recorded it, by name. Looked up in one go rather than per row.
-  // rows: bounded — one per person in the company.
-  const { data: people } = await sb.from("profiles")
-    .select("id, full_name, nickname")
-  const nameOf = new Map(((people ?? []) as {
+  // ── WHO RECORDED IT, BY NAME ────────────────────────────────────────────
+  //
+  // Asked for BY ID, for exactly the people who appear in this export, and
+  // not filtered on `removed_at`.
+  //
+  // The first version read every profile in the company and let
+  // check:removed-hidden refuse it, rightly: a list of people that does not
+  // exclude removed ones puts somebody who left back on a screen. This is
+  // not that list. It is a name for a row of HISTORY — a person who has
+  // since left still recorded the feedback, and blanking their name would
+  // lose who did the work rather than protect anybody. Same reasoning as
+  // the vocabulary maps above not filtering `active`.
+  //
+  // Narrowing it to the ids actually present is what makes that true rather
+  // than merely argued: nobody who is absent from the file can be returned
+  // by it. readByKeys chunks the id list, so neither the URL nor the
+  // 1,000-row cap can truncate it.
+  const staffIds = [...new Set(entries.map((e) => e.staff_id).filter(Boolean))] as string[]
+  const people = await readByKeys<{
     id: string; full_name: string | null; nickname: string | null
-  }[]).map((p) => [p.id, p.nickname ?? p.full_name ?? ""]))
+  }>(staffIds, (chunk) =>
+    sb.from("profiles").select("id, full_name, nickname").in("id", chunk))
+  const nameOf = new Map(people.map((p) => [p.id, p.nickname ?? p.full_name ?? ""]))
 
   // LABELS, not codes. A spreadsheet is read by a person; `own_store` and
   // `tp_songwat` are not words anybody uses. An unrecognised code falls back

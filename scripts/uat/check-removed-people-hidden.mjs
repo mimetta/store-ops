@@ -37,6 +37,14 @@ const NOT_A_LIST = {
   'eq("id", user.id)': "the signed-in person's own row — they are not removed",
   'eq("id", personId)': "one person by id, in an action that already found them",
   'ilike("email", email)': "checking whether an invite would collide",
+  // The feedback export: names for rows of HISTORY, asked for by id. A
+  // person who has since left still recorded the entry, and blanking their
+  // name would lose who did the work rather than protect anybody. It is
+  // narrowed to the ids already in the file, so nobody absent from it can
+  // come back through this. NOT a licence for `.in("id", …)` generally —
+  // the shape is this one call's, with its own reason, exactly as the three
+  // above are.
+  'in("id", chunk)': "names for historical rows, by id, already in the export",
 }
 
 const SRC = "src/app"
