@@ -6,34 +6,57 @@ the source that rendered them is `docs/mockups/roster.html`.
 
 ---
 
-## 1. The fact this is built on has never once rendered
+## 1. A correction, and what seeding the real shape showed
 
-Before anything else, measured on UAT rather than assumed:
+**An earlier version of this document said multi-shop KAs do not exist.**
+That was wrong, and wrong in a specific way worth naming: I measured UAT —
+`profile_branches` had zero rows — and wrote a sentence about the world.
 
-| | |
-|---|---|
-| `profile_branches` rows | **0** |
-| people assigned to more than one shop | **0** |
-| `work_schedules` rows | 192, all published, across 6 people |
+On **production, seven KAs have worked two or three shops since 1 December**:
+Ink at Song Wat, Talat Noi and Siam Discovery; the other six at Song Wat and
+Talat Noi. UAT was simply not seeded to match.
 
-**The multi-shop KA does not exist in the data yet.** `102` built the
-plumbing — `my_branch_ids()` returns home-plus-assigned, `can_access_branch`
-consults `profile_branches` — and `exercise-multi-shop.mjs` proves it with
-fixtures it creates and deletes. But no real person has ever had a second
-shop, which means **every screen below has only ever been seen in its
-single-shop state.**
+That is the same mistake CLAUDE.md already records once — *"a brief written
+from UAT's state described a leak production did not have"*. UAT is not a
+small production; where it differs, it differs silently.
 
-That is worth saying plainly because it changes what this redesign is. It is
-not fixing something people are complaining about; it is building for a
-shape the business has told us is coming and the software has never drawn.
-The risk is the usual one for that situation: it will be subtly wrong in
-ways only a real two-shop week reveals.
+`npm run seed:multi-shop` now builds that shape on UAT: seven KAs, one
+across three shops, a fortnight of published shifts that move between shops
+across the week. Every screen below was then looked at in that state.
 
-**So the first thing I would want, before building any of this, is one real
-person assigned to two shops on UAT with a real fortnight of shifts.**
-Fixtures a probe creates and deletes have never caught a layout problem.
+### What it showed, and it is the whole argument for this redesign
 
----
+**43 of the 98 cells on Song Wat's weekly grid are an em-dash. All 43 are
+days that person is working — at Talat Noi or Siam Discovery. None of them
+is a day with no shift.**
+
+A per-branch roster draws "working at another shop" and "not working"
+identically. On this data every single dash means the opposite of what it
+looks like, and a manager reading Song Wat's week cannot tell who is free.
+That is the `029` family again: the information exists and the person who
+needs it has no way to see it.
+
+Two smaller things, both observed rather than reasoned about:
+
+- **The shop picker defaults to the alphabetically first shop.** A manager
+  with no home shop lands on *Central Chiang Mai* — a pop-up nobody works
+  at — and is told "Nobody is assigned to this shop yet". The populated
+  roster is two clicks away and gives no hint it exists.
+- **Roster already has tabs** (Roster · Swaps · Leave) and a Coverage
+  toggle. The redesign is less new construction than I had assumed; it is
+  mostly changing what the grid is keyed on.
+
+### A schema fact that answers one of the open questions
+
+`work_schedules` carries **`UNIQUE (staff_id, date)`**. One person has at
+most one shift per day, across every shop — the seed's attempt to roster Ink
+at two shops on one day was refused by the constraint.
+
+So "a clash — warn, or refuse?" was settled in the schema long before I
+asked it. It is already refused, 045 depends on it, and a multi-shop KA
+works one shop per day and moves between shops across the week. **The clash
+row in the mockup is wrong and should be read as the shop-change marker
+instead.**
 
 ## 2. What breaks today for somebody at two shops
 
@@ -45,8 +68,11 @@ Not speculation — read off the current code:
 - **Their own shifts are split in half.** The thing a KA actually wants —
   "when am I working?" — is the one question the roster cannot answer in one
   view.
-- **A clash is invisible.** Rostered 10–19 at Song Wat and 12–20 at Talat Noi
-  on the same Wednesday is two valid-looking rows on two separate screens.
+- **A dash means two opposite things.** On Song Wat's grid, "working at
+  Talat Noi" and "not working at all" are both an em-dash. Measured on the
+  seeded fortnight: 43 of 98 cells, every one of them a day the person IS
+  working. (I previously wrote that a CLASH was the problem here. It is not
+  — the schema forbids one. This is.)
 - **Management is five unrelated pages.** Roster, Overtime, Commission,
   Training, Calendar. Each takes its own branch, and none of them says
   "across the shops this person works at".
@@ -83,9 +109,9 @@ coloured chip reading "Talat Noi 12–20" — instead of being the thing you
 switch between.
 
 That is the whole redesign in one sentence: **the shop is an attribute of a
-shift, not a mode of the screen.** Everything else follows. A clash becomes
-two chips on one row on one day. Coverage becomes a row of the same grid. A
-person's week is one line.
+shift, not a mode of the screen.** Everything else follows. A dash becomes
+a named shop. Coverage becomes a row of the same grid. A person's week is
+one line instead of two half-lines on two screens.
 
 `my_branch_ids()` already returns exactly the right set, and
 `can_access_branch` already scopes it, so a supervisor still sees only their
@@ -142,31 +168,37 @@ recognises — the thing GO-LIVE D24 exists to prevent.
 
 ---
 
-## 6. What I want your word on
+## 6. Settled, and still open
 
-1. **A real two-shop person on UAT before I build.** One person, two shops,
-   a fortnight of real shifts. Without it this gets tested against fixtures
-   that have never caught a layout problem.
+### Settled by the owner, 2026-12-04
 
-2. **Does People belong in Management?** It is currently under Settings. I
+- **The design is approved.**
+- **Coverage shows "open with nobody rostered" only.** No required
+  headcount, so no schema change and no per-shop-per-weekday number to
+  decide. If that is wanted later it is a separate piece of work.
+- **Commission stays per shop.** Agreed — the pool, goal and tier belong to
+  one shop and a combined figure would be arithmetic nobody pays.
+
+### Settled by the schema, before it was asked
+
+- **A clash cannot happen.** `UNIQUE (staff_id, date)` on
+  `work_schedules`. See section 1.
+
+### Still open
+
+1. **Does People belong in Management?** It is currently under Settings. I
    think it is a people question, not a configuration one — but it is a
    decision about how you think about the app, not a technical one.
 
-3. **What does Coverage compare against?** "Nobody is rostered and the shop
-   is open" is computable today from `shop_open_periods`. "Nobody is
-   rostered and we need **two** people on a Saturday" is not — there is no
-   required-headcount anywhere in this database. The mockup shows the first.
-   If you want the second, that IS a schema change and a number somebody has
-   to decide per shop per weekday.
-
-4. **A clash — warn, or refuse?** Rostered at two shops on one day is
-   usually a mistake and occasionally deliberate (a morning at one, an
-   evening at another). The mockup warns. Refusing would need a rule about
-   what counts as a clash, which is a time-overlap question and currently
-   nothing stores shift times reliably enough to answer it.
-
-5. **Should a KA see the whole shop's roster, or only their own shifts?**
+2. **Should a KA see the whole shop's roster, or only their own shifts?**
    Today they see their shop's published roster — everyone's. The phone
    mockup leads with "My shifts" and keeps "My shop" as a second tab, which
    preserves that. Say if a KA should not see colleagues' shifts at all; it
    is a policy change, not a layout one.
+
+3. **What does a dash mean after this is built?** Section 1 shows it
+   currently means two incompatible things. The grid will say which shop,
+   so the ambiguity goes — but on a SINGLE-shop filter the same cell
+   returns. My intent: show "Talat Noi" greyed rather than a dash, so
+   "elsewhere" and "nothing" never look alike again. Worth your word,
+   because it puts other shops' information on a shop-filtered screen.

@@ -1579,6 +1579,61 @@ tests that catch this class:
   it and ON DELETE CASCADE is unavailable — it is a hand-written trigger on
   each parent, and it is easy to forget it exists at all.
 
+## UAT's emptiness is not evidence about production
+
+A design document said, in its first section, that multi-shop KAs **do not
+exist** — because `profile_branches` had zero rows. It had zero rows ON UAT.
+On production seven KAs have worked two or three shops since 1 December.
+
+The measurement was right and the sentence was about the wrong database.
+CLAUDE.md already records this shape once — *"a brief written from UAT's
+state described a leak production did not have"* — and that one was about
+UAT having something EXTRA. This is the mirror: UAT having nothing, and the
+nothing being read as a fact about the business.
+
+**The tell is the kind of claim.** "This table is empty" is a measurement.
+"Nobody does this" is a claim about the world, and no query against UAT can
+support one. When a sentence is about PEOPLE rather than rows, UAT cannot be
+the source.
+
+`npm run seed:multi-shop` now builds production's shape on UAT — seven KAs,
+one across three shops, a fortnight of published shifts moving between shops
+across the week — so the screens can be looked at in the state that exists
+rather than the state UAT happened to be in.
+
+### Seeding it found three things reading the code had not
+
+- **43 of 98 cells on one shop's weekly grid are an em-dash, and all 43 are
+  days the person is working at ANOTHER shop.** A per-branch roster draws
+  "elsewhere" and "not working" identically. Every dash on that grid means
+  the opposite of what it looks like. This is the `029` family: the
+  information exists and the person who needs it cannot see it.
+- **`work_schedules` is `UNIQUE (staff_id, date)`.** One person, one shift
+  per day, across every shop. A design question — "a clash: warn or
+  refuse?" — had already been answered by the schema years before it was
+  asked, and `045` depends on it. Check the constraints before designing
+  around a case the database forbids.
+- **The shop picker defaults alphabetically.** A manager with no home shop
+  lands on a pop-up nobody works at and is told "nobody is assigned to this
+  shop yet". The populated roster is two clicks away with no hint it exists.
+
+### A seed must clear what the accounts OWN, not what it wrote
+
+`seed-multi-shop-kas` worked on its first run and failed on its second:
+
+    update or delete on table "profiles" violates foreign key constraint
+    "work_schedules_created_by_fkey"
+
+`059` made every key pointing at `profiles` RESTRICT, so an account that has
+created a roster row cannot be deleted while that row exists — and by the
+second run, it had. The create path now runs the same `clearOwned()` the
+teardown does, through `046`'s own `app.roster_change_reason` door rather
+than by disabling a trigger.
+
+That is `seed-training-kas --remove` exactly, which died on its first real
+run for the same reason. **A seed that is not idempotent is a seed that has
+only ever been run once.**
+
 ## A trigger test is not an RLS test
 
 `064` taught the profiles trigger which COLUMNS `people.manage` may change,

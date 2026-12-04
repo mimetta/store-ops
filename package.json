@@ -70,7 +70,8 @@
     "exercise:notifications": "node scripts/uat/exercise-notifications.mjs",
     "exercise:feedback-export": "node scripts/uat/exercise-feedback-export.mjs",
     "check:todo-links": "node scripts/uat/check-todo-links.mjs",
-    "exercise:key-in-reports": "node scripts/uat/exercise-key-in-reports.mjs"
+    "exercise:key-in-reports": "node scripts/uat/exercise-key-in-reports.mjs",
+    "seed:multi-shop": "node scripts/uat/seed-multi-shop-kas.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.3",
