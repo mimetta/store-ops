@@ -124,16 +124,33 @@ as $$
   -- places for this to drift, and it had already drifted to "every active
   -- shop in the company".
   --
-  -- pos_export and is_home ride along because all four key-in screens need
-  -- them to choose a DEFAULT and to decide which fields to show. Returning
-  -- them here keeps the screens from going back to `branches` for the bits
-  -- this function did not hand over — which is how the old helper ended up
-  -- re-deriving the shop list itself.
+  -- ── BASED ON my_branch_ids(), WHICH IS THE SHOPS YOU WORK AT ──────────
+  --
+  -- Home shop plus assigned shops — the same list the roster, the swaps and
+  -- the other three key-in screens already use. NOT can_access_branch(),
+  -- which answers a different question: "may you reach this shop's data at
+  -- all". For a KA the two agree exactly; for a manager they do not, and
+  -- picking the wrong one is how a picker ends up offering the company.
+  --
+  -- ── AND THE FALLBACK, WHICH IS DELIBERATE AND NARROW ──────────────────
+  --
+  -- Measured on UAT: my_branch_ids() returns ZERO rows for admin, manager,
+  -- logistics, marketing and people — none of them has a home shop or an
+  -- assignment. Scoping this by my_branch_ids() alone would hand every
+  -- manager an empty picker and no way to key anything anywhere.
+  --
+  -- So a role that sees every shop gets every shop that is open and
+  -- staffed. That is still far tighter than what this replaced — which
+  -- offered all 13 active branches, warehouses and shelves included, to
+  -- everybody including a KA. If managers should not key at all, this
+  -- fallback is the one clause to delete.
   select b.id, b.name, b.store_type, b.sales_source, b.pos_export,
-         coalesce((select m.is_home from public.my_branch_ids() m
-                    where m.branch_id = b.id), false)
+         coalesce(m.is_home, false)
     from public.branches b
+    left join public.my_branch_ids() m on m.branch_id = b.id
    where b.active
+     -- Yours, or — for a role that sees everything — any shop at all.
+     and (m.branch_id is not null or public.sees_all_branches())
      -- Nobody there means nothing to key. This is the column 116 added for
      -- precisely this question, and it is what removes Central Chiang Mai.
      and b.has_staff
@@ -144,9 +161,6 @@ as $$
      -- decides whether anybody is there to take it — which is what removes
      -- Central Chiang Mai, not its store type.
      and b.store_type in ('own_store', 'consignment', 'popup')
-     -- Not yours, not offered. can_access_branch already answers this for
-     -- every role, including the ones that see every shop.
-     and public.can_access_branch(b.id)
      -- Open TODAY. A shop that has closed down is not somewhere you can key
      -- this morning's takings, and one that has not opened yet is not either.
      and exists (
@@ -154,7 +168,7 @@ as $$
         where sop.branch_id = b.id
           and sop.opened_on <= public.business_today()
           and (sop.closed_on is null or sop.closed_on >= public.business_today()))
-   order by b.name
+   order by coalesce(m.is_home, false) desc, b.name
 $$;
 
 comment on function public.my_keyin_shops() is
@@ -395,6 +409,26 @@ begin
       v_n > (select count(*) from public.my_keyin_shops()),
       v_n, (select count(*) from public.my_keyin_shops());
 
+    -- The point of the rewrite: the picker IS my_branch_ids(), narrowed to
+    -- shops that are open and staffed — not a list of its own, and not
+    -- can_access_branch(), which answers a different question.
+    raise notice '% | every shop offered is one the KA WORKS AT (my_branch_ids)',
+      not exists (select 1 from public.my_keyin_shops() s
+                   where not exists (select 1 from public.my_branch_ids() m
+                                      where m.branch_id = s.id));
+    raise notice '% | …and nothing they work at is wrongly dropped (% of % assigned)',
+      not exists (select 1 from public.my_branch_ids() m
+                   join public.branches b on b.id = m.branch_id
+                  where b.active and b.has_staff
+                    and b.store_type in ('own_store','consignment','popup')
+                    and not exists (select 1 from public.my_keyin_shops() s
+                                     where s.id = m.branch_id)),
+      (select count(*) from public.my_keyin_shops()),
+      (select count(*) from public.my_branch_ids());
+
+    raise notice '% | the home shop sorts first, so it is the default',
+      coalesce((select s.is_home from public.my_keyin_shops() s limit 1), false);
+
     -- And the specific shop that started this.
     select b.id into v_popup from public.branches b
      where b.name = 'Central Chiang Mai' limit 1;
@@ -402,6 +436,31 @@ begin
       raise notice '% | Central Chiang Mai is not offered to a KA',
         not exists (select 1 from public.my_keyin_shops() s where s.id = v_popup);
     end if;
+  end if;
+
+  -- ── a manager is NOT locked out by the my_branch_ids basis ─────────────
+  --
+  -- my_branch_ids() is empty for admin, manager, logistics, marketing and
+  -- people. Without the sees_all_branches fallback this function would hand
+  -- every one of them an empty picker, and the regression would look exactly
+  -- like "the shop list is loading".
+  select p.id into v_mgr
+    from public.profiles p
+    join public.role_capabilities rc on rc.role = p.portal_role
+   where rc.capability = 'pos.money' and p.portal_role = 'manager'
+   limit 1;
+
+  if v_mgr is null then
+    raise notice 'SKIPPED | no manager here to check the fallback with';
+  else
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', v_mgr, 'role', 'authenticated')::text, true);
+    select count(*) into v_n from public.my_keyin_shops();
+    raise notice '% | a manager with no assignments can still key somewhere (%)',
+      v_n > 0, v_n;
+    raise notice '% | …but still never a shop with nobody there',
+      not exists (select 1 from public.my_keyin_shops() s
+                   join public.branches b on b.id = s.id where not b.has_staff);
   end if;
 
   -- ── the report no longer invents a till figure ─────────────────────────

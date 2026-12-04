@@ -36,7 +36,7 @@ cash as (
          m.id::text as row_id,
          coalesce(nullif(btrim(p.full_name), ''),
                   nullif(btrim(p.nickname), ''), p.email, '(unknown)') as keyed_by,
-         m.created_at
+         m.created_at, m.recorded_by as by_id
     from public.pos_money_records m
     join shop s on s.id = m.branch_id
     left join public.profiles p on p.id = m.recorded_by
@@ -46,7 +46,7 @@ traffic as (
          t.visitor_count::text || ' visitor(s)', t.id::text,
          coalesce(nullif(btrim(p.full_name), ''),
                   nullif(btrim(p.nickname), ''), p.email, '(unknown)'),
-         t.created_at
+         t.created_at, t.submitted_by
     from public.shop_traffic t
     join shop s on s.id = t.branch_id
     left join public.profiles p on p.id = t.submitted_by
@@ -57,7 +57,7 @@ countries as (
            count(*)::text || ' countr(y/ies)',
          '(' || count(*)::text || ' rows)',
          coalesce(nullif(btrim(min(p.full_name)), ''), '(unknown)'),
-         min(bn.recorded_at)
+         min(bn.recorded_at), (array_agg(bn.recorded_by))[1]
     from public.bill_nationalities bn
     join shop s on s.id = bn.branch_id
     left join public.profiles p on p.id = bn.recorded_by
@@ -68,7 +68,7 @@ keyed_day as (
          '฿' || v.total_sales::text, v.id::text,
          coalesce(nullif(btrim(p.full_name), ''),
                   nullif(btrim(p.nickname), ''), p.email, '(unknown)'),
-         v.recorded_at
+         v.recorded_at, v.recorded_by
     from public.daily_sales_value v
     join shop s on s.id = v.branch_id
     left join public.profiles p on p.id = v.recorded_by
@@ -104,7 +104,26 @@ select
                     where sb.bill_date = e.on_date)
        then 'bills imported for that day'
        else 'no bill file for that day' end as backed_by,
-  e.row_id as id_for_removal
+  e.row_id as id_for_removal,
+  -- ── WHY DID THE DATABASE ALLOW IT? ──────────────────────────────────
+  --
+  -- Measured on UAT over HTTP as a real KA, this write is REFUSED: the
+  -- policy on every one of these tables is
+  --     has_capability(...) and can_access_branch(branch_id)
+  -- and for a KA can_access_branch is home-shop-or-assigned — the same set
+  -- as my_branch_ids(). So if a row exists here, one of the three columns
+  -- below says which assumption was wrong, and it is a DATA question
+  -- rather than a policy one.
+  (select p2.portal_role from public.profiles p2 where p2.id = e.by_id)
+    as keyer_role,
+  coalesce((select b2.name from public.branches b2
+             join public.profiles p2 on p2.branch_id = b2.id
+            where p2.id = e.by_id), '(no home shop)') as keyer_home_shop,
+  coalesce((select string_agg(b3.name, ', ' order by b3.name)
+              from public.profile_branches pb
+              join public.branches b3 on b3.id = pb.branch_id
+             where pb.profile_id = e.by_id), '(no other shops)')
+    as keyer_other_shops
 from entries e
 order by e.on_date desc, e.what;
 
