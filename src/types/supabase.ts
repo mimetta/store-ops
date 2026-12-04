@@ -7011,6 +7011,10 @@ export type Database = {
           traffic_available: boolean
         }[]
       }
+      days_open_between: {
+        Args: { p_branch: string; p_from: string; p_to: string }
+        Returns: number
+      }
       decide_day_off: {
         Args: { p_approve: boolean; p_request: string }
         Returns: string
@@ -7214,6 +7218,14 @@ export type Database = {
         Returns: undefined
       }
       remove_person: { Args: { p_person: string }; Returns: string }
+      report_buckets: {
+        Args: { p_buckets: number; p_period: string; p_today?: string }
+        Returns: {
+          bucket_end: string
+          bucket_label: string
+          bucket_start: string
+        }[]
+      }
       request_day_off: {
         Args: { p_dates: string[]; p_reason: string; p_type: string }
         Returns: number
@@ -7328,6 +7340,18 @@ export type Database = {
       swap_request_branch: { Args: { p_request: string }; Returns: string }
       today_count_id: { Args: { p_warehouse: string }; Returns: string }
       todo_fallback_closing_time: { Args: never; Returns: string }
+      traffic_report: {
+        Args: { p_branch: string; p_buckets?: number; p_period?: string }
+        Returns: {
+          bucket_label: string
+          bucket_start: string
+          days_keyed: number
+          days_open: number
+          foreign_visitors: number
+          thai: number
+          total: number
+        }[]
+      }
       units_entry_window: { Args: never; Returns: number }
       units_posted_on: {
         Args: { p_branch: string; p_date: string }

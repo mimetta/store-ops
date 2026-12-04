@@ -232,6 +232,17 @@ const SCOPING = new Set(["eq", "in", "gte", "lte", "gt", "lt", "match", "filter"
  * `proretset`, and the reason says why that set is small.
  */
 const RPC = {
+  // ── 118: a key-in page's own figures ─────────────────────────────────
+  //
+  // Bounded by `report_buckets`, which clamps to 60 WHATEVER is asked for —
+  // in SQL, not in the caller, so a screen passing 5000 gets 60 rather than
+  // a timeout. Proved over HTTP in exercise:key-in-reports, because a cap
+  // written in a comment is not a cap.
+  //
+  // Bill by country, Cash and Key in the day take the same signature and
+  // the same bound when they land.
+  traffic_report: "one row per bucket — 60 max, clamped in report_buckets",
+
   // ── 114: the notification pair. BOTH are bounded in SQL, not here ────
   //
   // my_todos() generates its own rows rather than reading a table, so the

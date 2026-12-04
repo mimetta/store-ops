@@ -1,8 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { saveDailyEntry } from "@/app/(app)/daily/actions"
+import { createClient } from "@/lib/supabase/client"
+import KeyInReport, {
+  type Period, type ReportRow,
+} from "@/components/records/KeyInReport"
 
 export interface SavedDay { entry_date: string; thai: number | null; foreign: number | null }
 
@@ -20,19 +24,62 @@ export interface SavedDay { entry_date: string; thai: number | null; foreign: nu
  * would be inventing an answer.
  */
 export default function TrafficClient({
-  branches, branchId, date, existing, saved,
+  branches, branchId, date, existing,
 }: {
   branches: { id: string; name: string }[]
   branchId: string
   date: string
+  /** What is already recorded for the day being keyed, to seed the form. */
   existing: SavedDay | null
-  saved: SavedDay[]
 }) {
   const router = useRouter()
   const [thai, setThai] = useState(existing?.thai != null ? String(existing.thai) : "")
   const [foreign, setForeign] = useState(existing?.foreign != null ? String(existing.foreign) : "")
   const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+
+  // ── the figures, on the same page ──────────────────────────────────────
+  //
+  // Read through `traffic_report`, not assembled here: the bucketing, the
+  // open-days denominator and the empty-bucket rule are decisions, and a
+  // second copy in TypeScript is a second copy free to disagree. 118 is
+  // the only place that knows what a week is.
+  const supabase = createClient()
+  const [period, setPeriod] = useState<Period>("day")
+  const [rows, setRows] = useState<ReportRow[]>([])
+  const [reading, setReading] = useState(true)
+  const [reportFailed, setReportFailed] = useState(false)
+
+  const loadReport = useCallback(async (p: Period) => {
+    setReading(true); setReportFailed(false)
+    // rows: bounded — report_buckets caps at 60, whatever is asked for.
+    const { data, error } = await supabase.rpc("traffic_report", {
+      p_branch: branchId, p_period: p, p_buckets: p === "day" ? 30 : 12,
+    })
+    if (error) {
+      // A failed read must never render as an empty report. "Nothing was
+      // keyed" and "this did not load" look identical otherwise, and this
+      // project has shipped that confusion four times.
+      setReportFailed(true); setRows([]); setReading(false); return
+    }
+    setRows(((data ?? []) as {
+      bucket_start: string; bucket_label: string
+      thai: number; foreign_visitors: number; total: number
+      days_keyed: number; days_open: number
+    }[]).map((r) => ({
+      bucket_start: r.bucket_start,
+      bucket_label: r.bucket_label,
+      days_keyed: r.days_keyed,
+      days_open: r.days_open,
+      figures: { thai: r.thai, foreign: r.foreign_visitors, total: r.total },
+    })))
+    setReading(false)
+  }, [supabase, branchId])
+
+  // Re-read when the shop or the period changes, and after a save — the
+  // figure somebody just keyed must appear in the table under it, or the
+  // page is telling them two different things at once.
+  useEffect(() => { void loadReport(period) }, [loadReport, period])
 
   const digits = (v: string, set: (s: string) => void) => {
     if (v === "" || /^\d{1,6}$/.test(v)) set(v)
@@ -61,6 +108,11 @@ export default function TrafficClient({
     // the old form, and "correcting" it by typing into a blank changed
     // nothing.
     router.refresh()
+    // And re-read the figures. `router.refresh()` re-runs the SERVER
+    // component; the report is fetched on the client, so without this the
+    // table under the form would still show the old number — the screen
+    // saying "Saved" and showing the previous figure in the same breath.
+    void loadReport(period)
   }
 
   function go(key: string, value: string) {
@@ -134,41 +186,36 @@ export default function TrafficClient({
         </button>
       </div>
 
-      <div className="card card-pad mt-3">
-        <h2 className="text-[15px] font-medium mb-1">What was saved</h2>
-        {saved.length === 0 ? (
-          <p className="text-center py-6 text-muted text-[13px]">
-            Nothing counted yet. A day with no row has not been counted — which
-            is not the same as a day when nobody came in.
-          </p>
-        ) : (
-          <table className="w-full text-[13px]">
-            <thead><tr className="text-left text-subtle text-[11px]">
-              <th className="py-1.5">Day</th>
-              <th className="py-1.5 text-right">Thai</th>
-              <th className="py-1.5 text-right">Foreign</th>
-              <th className="py-1.5 text-right">Total</th>
-              <th className="py-1.5"></th>
-            </tr></thead>
-            <tbody>
-              {saved.map((s) => (
-                <tr key={s.entry_date} className="border-t border-sand">
-                  <td className="py-2">{s.entry_date}</td>
-                  <td className="py-2 text-right num-c">{s.thai ?? "—"}</td>
-                  <td className="py-2 text-right num-c">{s.foreign ?? "—"}</td>
-                  <td className="py-2 text-right num-c">{(s.thai ?? 0) + (s.foreign ?? 0)}</td>
-                  <td className="py-2 text-right">
-                    <button onClick={() => go("date", s.entry_date)}
-                            className="text-[12px] text-brown underline min-h-[44px] px-2">
-                      Edit
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      {/* ── THE FIGURES ─────────────────────────────────────────────────
+          This REPLACES the old "What was saved" list rather than sitting
+          under it. That list was per-day only and was also the only route
+          to correcting a figure; keeping both would have put two tables of
+          the same numbers on one screen, one of them editable, which is
+          how somebody fixes the wrong one.
+
+          The day view keeps Edit, so nothing was lost. Week and month do
+          not offer it, because a week has no single day to open. */}
+      {reportFailed ? (
+        <div className="note note-a mt-6">
+          The figures could not be read, so the table below is empty for a
+          reason that has nothing to do with your counting. Nothing you keyed
+          has been lost. Reload, and say so if it keeps happening.
+        </div>
+      ) : (
+        <KeyInReport
+          title="Visitors"
+          period={period}
+          onPeriod={setPeriod}
+          busy={reading}
+          rows={rows}
+          columns={[
+            { key: "total", label: "Total", lead: true },
+            { key: "thai", label: "Thai" },
+            { key: "foreign", label: "Foreign" },
+          ]}
+          onEdit={(day) => go("date", day)}
+        />
+      )}
     </div>
   )
 }

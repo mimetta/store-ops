@@ -45,29 +45,34 @@ export default async function TrafficPage({ searchParams }: {
   // 'china' from an earlier shape. So the rows are pivoted here rather
   // than assumed, and anything that is not thai/foreign is ignored by this
   // screen rather than silently folded into one of them.
+  //
+  // ── ONLY THE CHOSEN DAY ─────────────────────────────────────────────
+  //
+  // This used to read 200 rows and pivot 60 days of them to draw a "What
+  // was saved" list. That list is gone — the report under the form shows
+  // the same days and more, by day, week and month, through
+  // `traffic_report` (118). All this read has to do now is seed the form
+  // with what is already recorded for the day being keyed.
+  //
+  // rows: bounded — one day, at most a handful of nationality rows.
   const { data: rows } = await supabase
     .from("shop_traffic")
-    .select("date, nationality, visitor_count")
+    .select("nationality, visitor_count")
     .eq("branch_id", chosen.id)
+    .eq("date", date)
     .in("nationality", ["thai", "foreign"])
-    .order("date", { ascending: false })
-    .limit(200)
 
-  const byDay = new Map<string, { entry_date: string; thai: number | null; foreign: number | null }>()
-  for (const r of (rows ?? []) as { date: string; nationality: string; visitor_count: number }[]) {
-    const day = String(r.date).slice(0, 10)
-    const e = byDay.get(day) ?? { entry_date: day, thai: null, foreign: null }
-    if (r.nationality === "thai") e.thai = Number(r.visitor_count)
-    else e.foreign = Number(r.visitor_count)
-    byDay.set(day, e)
+  let existing: { entry_date: string; thai: number | null; foreign: number | null } | null = null
+  for (const r of (rows ?? []) as { nationality: string; visitor_count: number }[]) {
+    existing ??= { entry_date: date, thai: null, foreign: null }
+    if (r.nationality === "thai") existing.thai = Number(r.visitor_count)
+    else existing.foreign = Number(r.visitor_count)
   }
-  const saved = [...byDay.values()].sort((a, b) => b.entry_date.localeCompare(a.entry_date)).slice(0, 60)
 
   return (
     <TrafficClient
       branches={branches} branchId={chosen.id} date={date}
-      existing={saved.find((s) => s.entry_date === date) ?? null}
-      saved={saved}
+      existing={existing}
     />
   )
 }
