@@ -122,7 +122,20 @@ for (const doc of docs) {
   // tolerates a trailing letter (`042b`, `030a`, `058c`).
   const migFiles = readdirSync("supabase")
   const prodFiles = existsSync("supabase/prod") ? readdirSync("supabase/prod") : []
+  // The highest migration that exists. A backticked three-digit number far
+  // above it is not a migration citation — it is an HTTP status code, and the
+  // first document here to discuss an external API produced four false
+  // alarms in one pass (401, 405, 429, 503).
+  //
+  // The margin is deliberately small, not infinite: a typo citing `126` when
+  // the highest is 125 is exactly the near-miss this check exists to catch,
+  // so anything within 10 of the top is still checked and still fails.
+  const highest = Math.max(...migFiles
+    .map((f) => parseInt(f.slice(0, 3), 10))
+    .filter((n) => Number.isFinite(n)), 0)
   for (const m of text.matchAll(/`(\d{3}[a-z]?)`/g)) {
+    const n0 = parseInt(m[1].slice(0, 3), 10)
+    if (n0 > highest + 10) continue
     checked++
     const n = m[1]
     const found = migFiles.some((f) => f.startsWith(n + "-"))
