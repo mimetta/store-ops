@@ -62,6 +62,11 @@ export default async function CommissionPage({
     revenue: number; vip_revenue: number; net_revenue: number
     unpriced_units: number; revenue_source: string; goal: number | null; achievement: number | null
     tier: number | null; pool: number | null
+    // 127. A hand-written cast of an RPC's shape is a second copy of the
+    // function's signature, and check:type-drift exists because those two
+    // copies drift. Added here the moment the function grew them.
+    revenue_missing: string | null
+    goal_source: string | null; goal_synced_at: string | null
   }[]).map((r) => ({
     branchId: r.branch_id,
     branch: r.branch_name,
@@ -74,6 +79,11 @@ export default async function CommissionPage({
     // 069. "imported" | "keyed" | "estimated from list prices" | "none".
     // An estimate must never be mistaken for a measurement.
     revenueSource: r.revenue_source,
+    // 127. Why there is no figure, when there is none — so the screen can
+    // say it rather than drawing a zero nobody reported.
+    revenueMissing: r.revenue_missing ?? null,
+    goalSource: r.goal_source ?? null,
+    goalSyncedAt: r.goal_synced_at ?? null,
     // null goal is not a goal of zero. The screen says so.
     goal: r.goal === null ? null : Number(r.goal),
     achievement: r.achievement === null ? null : Number(r.achievement),

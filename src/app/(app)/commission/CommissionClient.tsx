@@ -13,9 +13,14 @@ export interface Pool {
   vip: number
   net: number
   unpricedUnits: number
-  /** 069: "imported" | "keyed" | "estimated from list prices" | "none". */
+  /** 069/127: "imported" | "keyed" | "expense portal" | "estimated from list prices" | "none". */
   revenueSource: string
+  /** 127: why there is no revenue figure, when there is none. Portal-fed shops only. */
+  revenueMissing: string | null
   goal: number | null
+  /** 127: "manual" (somebody typed it) or "expense_portal" (the sync wrote it). */
+  goalSource: string | null
+  goalSyncedAt: string | null
   achievement: number | null
   tier: number | null
   pool: number | null
@@ -189,11 +194,28 @@ export default function CommissionClient({
                         <span className="block text-[10px] text-muted">
                           {p.revenueSource === "imported" ? "from POS bills"
                             : p.revenueSource === "keyed" ? "keyed at the shop"
+                            : p.revenueSource === "expense portal" ? "from the Expense portal"
                             : p.revenueSource === "estimated from list prices" ? "units × list price"
                             : "no revenue recorded"}
                         </span>
                       </td>
                       <td className="py-2 text-right text-ink tabular-nums">
+                        {/* ── NO FIGURE IS NOT ฿0 ──────────────────────────
+                            A portal-fed month the portal cannot vouch for
+                            has no amount at all. Drawing ฿0 here would
+                            assert the shop took nothing, which is a far more
+                            alarming claim than "not posted yet" — and it is
+                            the claim that would have set somebody's pay to
+                            zero. */}
+                        {p.revenueMissing ? (
+                          <>
+                            <span className="text-muted">—</span>
+                            <span className="block text-[10px] text-muted max-w-[180px] ml-auto">
+                              {p.revenueMissing}
+                            </span>
+                          </>
+                        ) : (
+                        <>
                         {baht0(p.net)}
                         {sourceBadge(p.revenueSource)?.text === "estimated" && (
                           <span className="badge badge-warn ml-1.5 align-middle">est.</span>
@@ -202,6 +224,8 @@ export default function CommissionClient({
                           <span className="block text-[10px] text-muted">
                             less {baht0(p.vip)} VIP
                           </span>
+                        )}
+                        </>
                         )}
                       </td>
                       <td className="py-2 text-right tabular-nums">

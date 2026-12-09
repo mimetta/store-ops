@@ -216,6 +216,19 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('127', '127', 'schema', 'goals and revenue from the Expense portal',
+    to_regclass('public.branch_monthly_revenue') is not null
+    and to_regclass('public.portal_sync_runs') is not null
+    and exists (select 1 from information_schema.columns
+                 where table_name = 'branches' and column_name = 'portal_channel')
+    -- The function is the half that decides pay: without its new arm the
+    -- tables would exist and a portal-fed shop would still read as having
+    -- no sales at all.
+    and pg_get_function_result('public.commission_inputs(date)'::regprocedure)
+          like '%revenue_missing%'),
+  ('126', '126', 'schema', 'roster never opens on a shop with nobody on it',
+    pg_get_functiondef('public.roster_default_branch(date)'::regprocedure)
+      like '%fn-version: 126%'),
   ('125', '125', 'schema', 'leave and swaps cannot be filed at another shop',
     to_regprocedure('public.branch_must_be_the_persons_own()') is not null
     -- The function alone proves nothing: it does nothing until it is

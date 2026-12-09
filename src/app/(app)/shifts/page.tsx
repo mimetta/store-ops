@@ -96,11 +96,22 @@ export default async function ShiftsPage({
   // rows: bounded — one uuid.
   const { data: defaultBranch } = await supabase.rpc("roster_default_branch")
 
+  // ── NO `branches[0]` FALLBACK ──────────────────────────────────────────
+  //
+  // It used to end `?? (seesAll ? branches[0]?.id : null)` — the first shop
+  // ALPHABETICALLY. roster_default_branch() returns NULL on purpose when
+  // nothing is rostered anywhere, with a comment saying the screen should
+  // say so; this line overrode that and landed a manager on Central Chiang
+  // Mai, reading "Nobody is assigned to this shop yet" — the exact sentence
+  // 120 exists to prevent, reached around the back.
+  //
+  // 126 gives the function a last resort of its own: the shop with the most
+  // people ASSIGNED, rostered this week or not. So by the time NULL arrives
+  // here it means "no shop this person can reach has anybody on it", and the
+  // honest answer is the empty state, not a shop picked by its initial.
   const branchId = searchParams.branch && branches.some((b) => b.id === searchParams.branch)
     ? searchParams.branch
-    : ((defaultBranch as string | null)
-       ?? profile?.branch_id
-       ?? (seesAll ? (branches[0]?.id ?? null) : null))
+    : ((defaultBranch as string | null) ?? profile?.branch_id ?? null)
 
   const { data: staffRows } = await supabase
     .from("roster_staff").select("id, full_name, nickname, portal_role, branch_id, branch_name")

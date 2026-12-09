@@ -342,6 +342,66 @@ export type Database = {
           },
         ]
       }
+      branch_monthly_revenue: {
+        Row: {
+          actual_source: string | null
+          amount: number | null
+          branch_id: string
+          created_at: string
+          currency: string
+          id: string
+          omitted: string | null
+          period_month: string
+          source: string
+          source_ref: string | null
+          synced_at: string
+          updated_at: string
+        }
+        Insert: {
+          actual_source?: string | null
+          amount?: number | null
+          branch_id: string
+          created_at?: string
+          currency?: string
+          id?: string
+          omitted?: string | null
+          period_month: string
+          source?: string
+          source_ref?: string | null
+          synced_at?: string
+          updated_at?: string
+        }
+        Update: {
+          actual_source?: string | null
+          amount?: number | null
+          branch_id?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          omitted?: string | null
+          period_month?: string
+          source?: string
+          source_ref?: string | null
+          synced_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branch_monthly_revenue_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "branch_monthly_revenue_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "daily_entry_status"
+            referencedColumns: ["branch_id"]
+          },
+        ]
+      }
       branches: {
         Row: {
           active: boolean | null
@@ -352,6 +412,7 @@ export type Database = {
           id: string
           location: string | null
           name: string
+          portal_channel: string | null
           pos_branch_code: string | null
           pos_export: boolean
           sales_source: string | null
@@ -367,6 +428,7 @@ export type Database = {
           id?: string
           location?: string | null
           name: string
+          portal_channel?: string | null
           pos_branch_code?: string | null
           pos_export?: boolean
           sales_source?: string | null
@@ -382,6 +444,7 @@ export type Database = {
           id?: string
           location?: string | null
           name?: string
+          portal_channel?: string | null
           pos_branch_code?: string | null
           pos_export?: boolean
           sales_source?: string | null
@@ -2453,6 +2516,85 @@ export type Database = {
           {
             foreignKeyName: "pay_rates_staff_id_fkey"
             columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      portal_sync_runs: {
+        Row: {
+          channels_not_in_sheet: number | null
+          channels_seen: number | null
+          fiscal_year: number | null
+          goals_written: number | null
+          http_status: number | null
+          id: string
+          message: string | null
+          outcome: string
+          portal_last_attempt: string | null
+          portal_last_success_at: string | null
+          portal_stale: boolean | null
+          ran_at: string
+          revenue_omitted: number | null
+          revenue_written: number | null
+          run_by: string | null
+          shops_linked: number | null
+        }
+        Insert: {
+          channels_not_in_sheet?: number | null
+          channels_seen?: number | null
+          fiscal_year?: number | null
+          goals_written?: number | null
+          http_status?: number | null
+          id?: string
+          message?: string | null
+          outcome: string
+          portal_last_attempt?: string | null
+          portal_last_success_at?: string | null
+          portal_stale?: boolean | null
+          ran_at?: string
+          revenue_omitted?: number | null
+          revenue_written?: number | null
+          run_by?: string | null
+          shops_linked?: number | null
+        }
+        Update: {
+          channels_not_in_sheet?: number | null
+          channels_seen?: number | null
+          fiscal_year?: number | null
+          goals_written?: number | null
+          http_status?: number | null
+          id?: string
+          message?: string | null
+          outcome?: string
+          portal_last_attempt?: string | null
+          portal_last_success_at?: string | null
+          portal_stale?: boolean | null
+          ran_at?: string
+          revenue_omitted?: number | null
+          revenue_written?: number | null
+          run_by?: string | null
+          shops_linked?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portal_sync_runs_run_by_fkey"
+            columns: ["run_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portal_sync_runs_run_by_fkey"
+            columns: ["run_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portal_sync_runs_run_by_fkey"
+            columns: ["run_by"]
             isOneToOne: false
             referencedRelation: "staff_details_outstanding"
             referencedColumns: ["id"]
@@ -7015,10 +7157,13 @@ export type Database = {
           branch_id: string
           branch_name: string
           goal: number
+          goal_source: string
+          goal_synced_at: string
           net_revenue: number
           pool: number
           pos_fed: boolean
           revenue: number
+          revenue_missing: string
           revenue_source: string
           store_type: string
           tier: number

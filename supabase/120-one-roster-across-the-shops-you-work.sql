@@ -184,12 +184,24 @@ comment on function public.roster_grid is
 
 -- ── STEP 1c — which shop to open on ───────────────────────────────────────
 
+-- roster_default_branch is written by 120 and by 126, so it carries a
+-- version marker and this guard: re-applying 120 over 126 would silently
+-- take away the last-resort arm, and a manager would be back on
+-- "Nobody is assigned to this shop yet" in any week with no roster.
+do $g120_rdb$ begin
+  if to_regprocedure('public.check_function_version(text,text)') is not null then
+    perform public.check_function_version('roster_default_branch', '120');
+  end if;
+end $g120_rdb$;
+
 create or replace function public.roster_default_branch(p_week_of date default null)
 returns uuid
 language sql
 stable security definer
 set search_path to 'public', 'pg_temp'
 as $$
+  -- fn-version: 120
+  --
   -- "Roster must not open on an empty shop. Open on the person's home shop;
   --  for roles that see every shop, open on the shop with the most people
   --  rostered this week, and never on a closed shop or one with nobody

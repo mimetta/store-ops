@@ -18,6 +18,8 @@ export interface RetailBranch {
   shop_group_code: string | null
   /** 111: adapos | keyed | expense_portal. Bound to pos_branch_code. */
   sales_source: string | null
+  /** The Expense portal channel this shop IS, exactly as the portal spells it. 127. */
+  portal_channel: string | null
   /** The shop's code in AdaPOS. Non-null exactly when sales_source is adapos. */
   pos_branch_code: string | null
   /**

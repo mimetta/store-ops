@@ -70,6 +70,7 @@ const TABS: { key: Tab; label: string }[] = [
 const EMPTY_BRANCH = {
   name: "", location: "", active: true, shop_group_code: "",
   sales_source: "keyed", pos_branch_code: "", closing_time: "", has_staff: true,
+  portal_channel: "",
 }
 
 function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void }) {
@@ -125,6 +126,7 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
       name: b.name, location: b.location ?? "", active: b.active,
       shop_group_code: b.shop_group_code ?? (b.store_type === "office" ? "__office" : ""),
       sales_source: b.sales_source ?? "keyed",
+      portal_channel: b.portal_channel ?? "",
       // `time` comes back as HH:MM:SS; <input type="time"> wants HH:MM.
       closing_time: (b.closing_time as string | null)?.slice(0, 5) ?? "",
       has_staff: b.has_staff ?? true,
@@ -163,6 +165,10 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
       // constraint violation rather than a half-saved row.
       ...(isOffice ? {} : {
         sales_source: form.sales_source,
+        // Blank is NOT LINKED, and must be written as null: 127's CHECK
+        // refuses a blank string precisely so "" cannot become a channel
+        // name the pull hunts for and reports missing for ever.
+        portal_channel: form.portal_channel.trim() || null,
         // Empty means NOT SET, and must be written as null rather than as a
         // guess. A shop's hours are a business fact; see 114.
         has_staff: form.has_staff,
@@ -394,7 +400,42 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
                 ? "Import offers this shop, and the code must match the one in its file."
                 : form.sales_source === "keyed"
                   ? "Key in the day offers this shop. Import does not."
-                  : "Nothing reads this yet — the Expense portal is a design, not a build. Until it exists this shop will look as though it has no sales."}
+                  : "This shop's monthly takings come from the Expense portal, by the link below. It is never asked to key a day."}
+            </p>
+          </div>
+          )}
+
+          {!isOfficeForm && (
+          <div>
+            {/* ── WHICH EXPENSE PORTAL CHANNEL THIS SHOP IS ──────────────
+                Typed, never matched. The portal's own
+                branch-name-reconciliation.md measured why: "Loft Eyes"
+                exists under three spellings beside a SEPARATE channel
+                "Loft eyes-Thong Lor" it warns not to fold in, "Gaysorn"
+                and "Gaysorn Amarin" may be two properties, and our
+                "Comma And - DCP" is their "DCP". A normalising match
+                merges two Gaysorns, and these figures decide pay.
+
+                Shown for EVERY shop, not only portal-fed ones: the goal
+                comes from the portal for all of them. Revenue is what the
+                sales source above decides. */}
+            <label className="block text-sm font-medium text-muted mb-1.5">
+              Expense portal channel
+            </label>
+            <input
+              type="text"
+              value={form.portal_channel}
+              onChange={(e) => setForm({ ...form, portal_channel: e.target.value })}
+              placeholder="exactly as the portal spells it, e.g. Talat Noi"
+              aria-label="Expense portal channel"
+              className="input-field"
+            />
+            <p className="text-subtle text-xs mt-1.5">
+              {form.portal_channel.trim()
+                ? "The monthly goal is read from this channel. It must match the portal's spelling character for character — nothing is matched by name."
+                : "Not linked. This shop pulls no goal" +
+                  (form.sales_source === "expense_portal" ? " and no takings" : "") +
+                  " from the portal, and the pull reports it as unlinked."}
             </p>
           </div>
           )}
