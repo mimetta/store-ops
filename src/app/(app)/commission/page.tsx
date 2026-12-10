@@ -67,6 +67,8 @@ export default async function CommissionPage({
     // copies drift. Added here the moment the function grew them.
     revenue_missing: string | null
     goal_source: string | null; goal_synced_at: string | null
+    days_open: number; days_with_sales: number; days_missing: number
+    pool_incomplete: boolean
   }[]).map((r) => ({
     branchId: r.branch_id,
     branch: r.branch_name,
@@ -84,6 +86,11 @@ export default async function CommissionPage({
     revenueMissing: r.revenue_missing ?? null,
     goalSource: r.goal_source ?? null,
     goalSyncedAt: r.goal_synced_at ?? null,
+    // 128. A month with days missing is a FLOOR, not the month. The pool is
+    // real and is not the final one.
+    daysOpen: Number(r.days_open ?? 0),
+    daysMissing: Number(r.days_missing ?? 0),
+    poolIncomplete: !!r.pool_incomplete,
     // null goal is not a goal of zero. The screen says so.
     goal: r.goal === null ? null : Number(r.goal),
     achievement: r.achievement === null ? null : Number(r.achievement),

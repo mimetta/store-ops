@@ -216,6 +216,11 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('128', '128', 'schema', 'a day with no bill file is no reading',
+    pg_get_function_result('public.commission_inputs(date)'::regprocedure)
+      like '%days_missing%'
+    and pg_get_function_result('public.commission_inputs(date)'::regprocedure)
+      like '%pool_incomplete%'),
   ('127', '127', 'schema', 'goals and revenue from the Expense portal',
     to_regclass('public.branch_monthly_revenue') is not null
     and to_regclass('public.portal_sync_runs') is not null

@@ -191,13 +191,49 @@ request". Everything else reuses what exists:
 | `delivery.schedule` — board, DO, schedule | ✓ | ✓ | ✓ | | |
 | `receiving` — check in at your own shop | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-**Logistics sees and schedules for every shop** (C). `delivery.schedule`
-holders are already in `sees_all_branches()` — except that **logistics is
-not**, which is question 3.
+**Logistics sees and schedules for every shop** (C), and **already does**.
+
+An earlier draft of this document said logistics was *not* in
+`sees_all_branches()`. That was wrong, and I had not read the function
+before writing it. `role_sees_all_branches` lists
+`admin, manager, people, marketing, logistics, superadmin` — logistics has
+been in it all along, and measured on UAT it reaches all 13 active shops
+today. **Nothing needs widening for the delivery board.** What that already
+exposes is measured in §3a.
 
 RLS on `deliveries` stays branch-scoped as it is today; `delivery_documents`
 gets `can_access_branch(branch_id)` for read, and writes go through
 SECURITY DEFINER functions that check the stage and the capability together.
+
+### 3a. What logistics can already reach, measured
+
+Asked of UAT as the real `logistics` user through RLS, each read in its own
+transaction, against what the owner sees:
+
+| | owner | **logistics** | supervisor |
+|---|---|---|---|
+| `pos_money_records` — **cash** | 3 | **0** | 1 |
+| `pay_rates` — **pay** | 9 | **0** | 0 |
+| `commission_branches` — **commission** | 1 | **0** | — |
+| `overtime_records` | 1 | **0** | — |
+| `sales_bills` — **sales** | 1342 / 2 shops | **1342 / 2 shops** | 1120 / 1 shop |
+| `sales_postings` — **sales** | 2 / 2 shops | **2 / 2 shops** | 1 / 1 shop |
+| `branch_monthly_goals` | 2 / 2 shops | **2 / 2 shops** | 1 / 1 shop |
+
+The commission and overtime tables were empty, so a zero there proved
+nothing — a row was seeded in each inside a transaction, read as logistics,
+and rolled back. Both are genuinely blocked.
+
+**Cash, pay, commission and overtime are closed to logistics**, and they are
+closed by CAPABILITY, exactly as the rule requires: it holds none of
+`pos.money`, `payout.view`, `commission.settings` or `overtime.record`.
+
+**Sales is open to logistics, company-wide, today.** `sales_bills`,
+`sales_postings` and `branch_monthly_goals` all accept `stock.reports` in
+their read policy, and logistics holds `stock.reports`. This is not caused
+by the delivery work and would not be changed by it — it is the answer to
+"does it have access to sales", and the answer is yes, already. Whether that
+is wanted is a separate decision; it is question 4 below.
 
 ---
 
@@ -313,25 +349,26 @@ can be a single migration rather than a staged one.
    propose keeping both, read-only, for the history of eight deliveries.
    Dropping is cleaner and loses it.
 
-3. **Should `logistics` see every shop?** (C) says it must. It holds
-   `delivery.schedule` but is **not** in `sees_all_branches()`, so today it
-   is branch-scoped like a supervisor. Widening it is a real permission
-   change and I will not make it quietly.
+4. **Should logistics still read every shop's SALES?** It does today, via
+   `stock.reports` in the read policies of `sales_bills`, `sales_postings`
+   and `branch_monthly_goals` (§3a). Nothing in this redesign touches it,
+   and removing `stock.reports` from those policies — or from logistics —
+   would be a real permission change with its own blast radius.
 
-4. **Can a manager request for any shop, or only their own?** (B) says "Shop
+5. **Can a manager request for any shop, or only their own?** (B) says "Shop
    (every shop)". A manager is already in `sees_all_branches()`, so this is
    free — but it is worth saying out loud, because it means a manager can ask
    for a shipment to a shop they have never been to.
 
-5. **What are the time slots?** `deliveries.slot` exists today. (C) says
+6. **What are the time slots?** `deliveries.slot` exists today. (C) says
    logistics places each on "a day and time". Is that a free time, or the
    existing slot vocabulary?
 
-6. **Does a request need approval?** The stages have none — a manager asks,
+7. **Does a request need approval?** The stages have none — a manager asks,
    logistics schedules. If a shipment needs signing off before logistics sees
    it, that is a fifth stage and I would rather know now.
 
-7. **What happens when a request is refused?** `cancelled` covers it, but a
+8. **What happens when a request is refused?** `cancelled` covers it, but a
    refusal that a manager cannot tell from an abandoned request is the 029
    shape. I propose `cancelled` plus a required reason, shown to the
    requester.

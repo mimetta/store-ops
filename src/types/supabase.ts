@@ -7156,11 +7156,15 @@ export type Database = {
           achievement: number
           branch_id: string
           branch_name: string
+          days_missing: number
+          days_open: number
+          days_with_sales: number
           goal: number
           goal_source: string
           goal_synced_at: string
           net_revenue: number
           pool: number
+          pool_incomplete: boolean
           pos_fed: boolean
           revenue: number
           revenue_missing: string

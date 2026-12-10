@@ -21,6 +21,11 @@ export interface Pool {
   /** 127: "manual" (somebody typed it) or "expense_portal" (the sync wrote it). */
   goalSource: string | null
   goalSyncedAt: string | null
+  /** 128: trading days this month, and how many have no bill file yet. */
+  daysOpen: number
+  daysMissing: number
+  /** 128: a pool built on a part-month. Real, but not final. */
+  poolIncomplete: boolean
   achievement: number | null
   tier: number | null
   pool: number | null
@@ -100,6 +105,10 @@ export default function CommissionClient({
   }
 
   const totalPool = pools.reduce((a, p) => a + (p.pool ?? 0), 0)
+  // 128. If any shop's month is part-imported, the TOTAL is a floor too —
+  // and a flagged row summing silently into an unflagged total is how a
+  // provisional figure becomes an agreed one.
+  const incompletePools = pools.filter((p) => p.poolIncomplete).length
   const noGoal = pools.filter((p) => p.goal === null)
   const unpriced = pools.filter((p) => p.unpricedUnits > 0)
   // An estimate must be visibly an estimate wherever the figure it produced
@@ -167,7 +176,15 @@ export default function CommissionClient({
           <div className="card card-pad mb-3">
             <div className="flex items-baseline gap-2 mb-2">
               <span className="font-medium text-ink flex-1">Commission pools</span>
-              <span className="text-[13px] text-ink tabular-nums">{baht(totalPool)}</span>
+              <span className="text-[13px] text-ink tabular-nums">
+                {baht(totalPool)}
+                {incompletePools > 0 && (
+                  <span className="block text-[10px] text-amber-70 font-normal">
+                    at least — {incompletePools} shop
+                    {incompletePools === 1 ? "" : "s"} part-imported
+                  </span>
+                )}
+              </span>
             </div>
 
             <div className="overflow-x-auto">
@@ -225,6 +242,15 @@ export default function CommissionClient({
                             less {baht0(p.vip)} VIP
                           </span>
                         )}
+                        {/* 128. A part-month is a floor, and says so. The
+                            alternative was to publish it unmarked, which
+                            calls a part-month a month. */}
+                        {p.daysMissing > 0 && (
+                          <span className="block text-[10px] text-amber-70">
+                            {p.daysMissing} of {p.daysOpen} day
+                            {p.daysOpen === 1 ? "" : "s"} not imported yet
+                          </span>
+                        )}
                         </>
                         )}
                       </td>
@@ -274,6 +300,12 @@ export default function CommissionClient({
                       </td>
                       <td className="py-2 text-right text-ink tabular-nums">
                         {p.pool === null ? "—" : baht(p.pool)}
+                        {/* 128: marked, not hidden. The figure is a real
+                            floor; it is simply not the final one until the
+                            missing files arrive. */}
+                        {p.poolIncomplete && (
+                          <span className="block text-[10px] text-amber-70">incomplete</span>
+                        )}
                       </td>
                     </tr>
                   ))}
