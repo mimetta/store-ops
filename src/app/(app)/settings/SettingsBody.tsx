@@ -71,6 +71,7 @@ const EMPTY_BRANCH = {
   name: "", location: "", active: true, shop_group_code: "",
   sales_source: "keyed", pos_branch_code: "", closing_time: "", has_staff: true,
   portal_channel: "",
+  deliver_to_address: "", receiving_contact: "", delivery_conditions: "",
 }
 
 function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void }) {
@@ -127,6 +128,9 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
       shop_group_code: b.shop_group_code ?? (b.store_type === "office" ? "__office" : ""),
       sales_source: b.sales_source ?? "keyed",
       portal_channel: b.portal_channel ?? "",
+      deliver_to_address: b.deliver_to_address ?? "",
+      receiving_contact: b.receiving_contact ?? "",
+      delivery_conditions: b.delivery_conditions ?? "",
       // `time` comes back as HH:MM:SS; <input type="time"> wants HH:MM.
       closing_time: (b.closing_time as string | null)?.slice(0, 5) ?? "",
       has_staff: b.has_staff ?? true,
@@ -169,6 +173,13 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
         // refuses a blank string precisely so "" cannot become a channel
         // name the pull hunts for and reports missing for ever.
         portal_channel: form.portal_channel.trim() || null,
+        // 130. Blank is NOT SET, written as null: a shipment copies these at
+        // request time, and an empty string copied onto a delivery note
+        // would print as a blank address rather than as "nobody filled this
+        // in", which is the distinction that gets a van to the right door.
+        deliver_to_address: form.deliver_to_address.trim() || null,
+        receiving_contact: form.receiving_contact.trim() || null,
+        delivery_conditions: form.delivery_conditions.trim() || null,
         // Empty means NOT SET, and must be written as null rather than as a
         // guess. A shop's hours are a business fact; see 114.
         has_staff: form.has_staff,
@@ -436,6 +447,47 @@ function BranchesTab({ toast }: { toast: (t: "ok" | "err", m: string) => void })
                 : "Not linked. This shop pulls no goal" +
                   (form.sales_source === "expense_portal" ? " and no takings" : "") +
                   " from the portal, and the pull reports it as unlinked."}
+            </p>
+          </div>
+          )}
+
+          {!isOfficeForm && (
+          <div>
+            {/* ── WHERE A SHIPMENT GOES ───────────────────────────────────
+                Three fields the delivery request copies onto each shipment
+                at the moment it is asked for — not joined live, so a
+                shipment delivered in January still says where it went even
+                if the shop moves in March. Editable for one shipment on the
+                request form without changing the shop. */}
+            <label className="block text-sm font-medium text-muted mb-1.5">
+              Deliver to
+            </label>
+            <textarea
+              rows={2}
+              value={form.deliver_to_address}
+              onChange={(e) => setForm({ ...form, deliver_to_address: e.target.value })}
+              placeholder="the address a van should be given"
+              className="input-field"
+            />
+            <input
+              type="text"
+              value={form.receiving_contact}
+              onChange={(e) => setForm({ ...form, receiving_contact: e.target.value })}
+              placeholder="who receives it — name and phone"
+              aria-label="Receiving contact"
+              className="input-field mt-2"
+            />
+            <textarea
+              rows={2}
+              value={form.delivery_conditions}
+              onChange={(e) => setForm({ ...form, delivery_conditions: e.target.value })}
+              placeholder="delivery conditions — lift, loading bay, hours, anything a driver needs"
+              aria-label="Delivery conditions"
+              className="input-field mt-2"
+            />
+            <p className="text-subtle text-xs mt-1.5">
+              Copied onto each shipment when it is requested. Changing them
+              here does not change a shipment already asked for.
             </p>
           </div>
           )}

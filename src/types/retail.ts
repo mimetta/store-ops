@@ -20,6 +20,10 @@ export interface RetailBranch {
   sales_source: string | null
   /** The Expense portal channel this shop IS, exactly as the portal spells it. 127. */
   portal_channel: string | null
+  /** Where a shipment goes, who receives it, and what a driver needs. 130. */
+  deliver_to_address: string | null
+  receiving_contact: string | null
+  delivery_conditions: string | null
   /** The shop's code in AdaPOS. Non-null exactly when sales_source is adapos. */
   pos_branch_code: string | null
   /**
