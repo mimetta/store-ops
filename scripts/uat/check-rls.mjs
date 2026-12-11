@@ -723,6 +723,132 @@ section("delivery photos: a private bucket, branch-scoped")
   }
 }
 
+
+section("delivery documents: a second private bucket, PDFs as well")
+{
+  // 130 gave a shipment's papers their own bucket: PDF and images, 15 MB.
+  // The photos bucket beside it stays images-only at 5 MB and keeps its
+  // three rows — two buckets, two sets of rules, and both belong here.
+  //
+  // Asserted in check:rls rather than only in exercise-shipment-path
+  // because this is where storage policies are read as REAL PEOPLE, and
+  // because a second bucket is exactly when "every storage policy names its
+  // bucket_id" stops being theoretical: a policy that forgot would now
+  // apply to both.
+  const BUCKET = "delivery-documents"
+  const PDF = new Uint8Array(Buffer.from(
+    "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"))
+
+  const ka  = by("ka", "Song Wat")
+  const kaT = by("ka", "Talat Noi")
+  const mgr = by("manager", null) ?? by("admin", null)
+  const mkt = by("marketing", null)
+
+  // A shipment at Song Wat to hang the papers on. Created here and removed,
+  // because unlike delivery_lines there may be none — and NOT TESTED is the
+  // outcome this check reports rather than a silent pass.
+  const { rows: [wh] } = await db.query("select id from warehouses limit 1")
+  const { rows: [ship] } = await db.query(
+    `insert into deliveries (branch_id, warehouse_id, reference, status,
+                             delivery_date, slot)
+     values ($1, $2, 'rls-probe-ship', 'scheduled', business_today(), 'morning')
+     returning id`, [SONG.id, wh?.id ?? null])
+
+  const mine  = `${SONG.id}/${ship.id}/rls-probe-doi.pdf`
+  const other = `${TALAT.id}/${ship.id}/rls-probe-cross.pdf`
+  const paths = []
+
+  const up = await ka.sb.storage.from(BUCKET).upload(mine, PDF, {
+    contentType: "application/pdf", upsert: false })
+  ok("KA (Song Wat) uploads a PDF into their own branch's folder",
+     !up.error, up.error?.message ?? "uploaded")
+  if (!up.error) paths.push(mine)
+
+  // THE PATH IS THE PERMISSION, and the branch in it is a CLAIM. This is
+  // the assertion that proves the claim is checked.
+  const cross = await ka.sb.storage.from(BUCKET).upload(other, PDF, {
+    contentType: "application/pdf", upsert: false })
+  ok("…and CANNOT write into another branch's folder",
+     !!cross.error, cross.error?.message ?? "IT WAS ACCEPTED")
+  if (!cross.error) paths.push(other)
+
+  if (!up.error) {
+    const theirs = await kaT.sb.storage.from(BUCKET).download(mine)
+    ok("a KA at another shop cannot download it",
+       !!theirs.error, theirs.error?.message ?? "IT DOWNLOADED")
+
+    const own = await ka.sb.storage.from(BUCKET).download(mine)
+    ok("…while the KA whose shop it is can", !own.error,
+       own.error?.message ?? "got bytes")
+
+    if (mkt) {
+      // marketing holds neither receiving nor delivery.schedule, so the
+      // capability half of the policy is what refuses it — not the branch.
+      const nope = await mkt.sb.storage.from(BUCKET).download(mine)
+      ok("marketing cannot download a shipment document",
+         !!nope.error, nope.error?.message ?? "IT DOWNLOADED")
+    }
+
+    const pub = ka.sb.storage.from(BUCKET).getPublicUrl(mine).data.publicUrl
+    const anon = await fetch(pub)
+    ok("the public URL does NOT serve the file (bucket is private)",
+       anon.status !== 200, `HTTP ${anon.status}`)
+
+    const signed = await ka.sb.storage.from(BUCKET).createSignedUrl(mine, 60)
+    const viaLink = signed.data?.signedUrl
+      ? await fetch(signed.data.signedUrl) : { status: 0 }
+    ok("a signed URL does serve it, so the screen can show it",
+       viaLink.status === 200, `HTTP ${viaLink.status}`)
+
+    // A document is evidence: a KA must not be able to delete one.
+    const del = await ka.sb.storage.from(BUCKET).remove([mine])
+    const still = await ka.sb.storage.from(BUCKET).download(mine)
+    ok("a KA cannot delete a document (needs delivery.schedule)",
+       !still.error, del.error?.message ?? "refused silently")
+  }
+
+  // The 15 MB ceiling and the PDF allowance are what make this bucket
+  // different from the photos one, so both are read from the catalogue
+  // rather than assumed.
+  const { rows: [b] } = await db.query(
+    "select public, file_size_limit, allowed_mime_types from storage.buckets where id = $1",
+    [BUCKET])
+  ok("the bucket is declared private", b && b.public === false, String(b?.public))
+  // Number(), because file_size_limit is bigint and node-postgres hands
+  // bigint back as a STRING — `"15728640" === 15728640` is false, and the
+  // failure detail printed the right number beside a FAIL, which is the
+  // most confusing shape a wrong assertion can take.
+  ok("…at 15 MB", Number(b?.file_size_limit) === 15728640, String(b?.file_size_limit))
+  ok("…and takes PDFs, which the photo bucket does not",
+     (b?.allowed_mime_types ?? []).includes("application/pdf"),
+     (b?.allowed_mime_types ?? []).join(", "))
+
+  // EVERY storage policy names its bucket_id. One that forgets applies to
+  // every bucket the project ever adds — invisible until the second bucket
+  // exists, which it now does.
+  const { rows: unscoped } = await db.query(
+    `select polname from pg_policy
+      where polrelid = 'storage.objects'::regclass
+        and coalesce(pg_get_expr(polqual, polrelid), '')
+         || coalesce(pg_get_expr(polwithcheck, polrelid), '') not like '%bucket_id%'`)
+  ok("every storage policy names a bucket_id", unscoped.length === 0,
+     unscoped.map((r) => r.polname).join(", ") || "all scoped")
+
+  // ── tidy up: rows, then files, then the shipment ──
+  await db.query("delete from delivery_documents where delivery_id = $1", [ship.id])
+  if (mgr && paths.length) {
+    const rm = await mgr.sb.storage.from(BUCKET).remove(paths)
+    ok("a manager CAN delete them, which is how cleanup happens",
+       !rm.error, rm.error?.message ?? `removed ${paths.length}`)
+  }
+  await db.query("delete from deliveries where id = $1", [ship.id])
+  const { rows: left } = await db.query(
+    "select name from storage.objects where bucket_id = $1 and name like '%rls-probe-%'",
+    [BUCKET])
+  ok("no probe file is left in the bucket", left.length === 0,
+     left.map((r) => r.name).join(", ") || "clean")
+}
+
 await cleanup()
 await db.end()
 

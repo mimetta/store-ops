@@ -32,7 +32,7 @@ export default function ClosedPage({ searchParams }: {
 function titleFor(prefix: string): string {
   switch (prefix) {
     case "/count":       return "Stock count"
-    case "/receiving":   return "Receive"
+    case "/receiving":   return "Shipments"
     case "/transfers":   return "Transfer"
     case "/adjustments": return "Adjustment"
     case "/stock":       return "Inventory"

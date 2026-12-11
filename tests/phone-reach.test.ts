@@ -241,6 +241,12 @@ check(!can(ka, "calendar.manage"), "…and still cannot edit it")
 // is true, which is the point.
 const UNLISTED: Record<string, string> = {
   "/": "redirects to /overview",
+  // Taken out of the nav 2026-12-11. Receiving is the fourth stage of a
+  // shipment now, done on /deliveries — one feature, one name, which is what
+  // (A) asked for. The route is left reachable rather than deleted: it has
+  // been in the nav for months and a 404 reads as the app being broken,
+  // while a screen that is simply no longer advertised does not.
+  "/receiving": "receiving happens on Shipments now; the route stays for old links",
   // B3: the combined end-of-day form. Its last card — units at a branch with
   // no POS — moved onto Sales by product, and the route stayed as a redirect
   // because this URL has been in the nav, a tab bar, a dashboard link and

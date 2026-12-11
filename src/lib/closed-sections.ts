@@ -34,7 +34,7 @@
  */
 export const CLOSED_SECTIONS: { prefix: string; reason: string }[] = [
   { prefix: "/count", reason: "Stock counting opens in a later stage." },
-  { prefix: "/receiving", reason: "Receiving opens in a later stage. Deliveries are checked in from Delivery schedule." },
+  { prefix: "/receiving", reason: "Receiving happens on Shipments now — a shipment is checked in there, as its last stage." },
   { prefix: "/transfers", reason: "Transfers open in a later stage." },
   { prefix: "/adjustments", reason: "Stock adjustments open in a later stage." },
   { prefix: "/stock", reason: "Inventory opens in a later stage." },
