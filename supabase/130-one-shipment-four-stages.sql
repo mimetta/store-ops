@@ -21,6 +21,29 @@
 -- already holds owned / corner / shelf / popup, which is what decides DOI
 -- versus SO.
 --
+-- ── WHAT THIS MAKES UN-RE-RUNNABLE, named rather than discovered ────────
+--
+-- 027 and 029 can no longer be re-applied, and that is a consequence of the
+-- feature rather than an oversight:
+--
+--   027:727  inserts a delivery naming delivery_date but NOT slot — which
+--            was fine while slot defaulted to 'morning', and is now refused
+--            by deliveries_scheduled_has_a_day.
+--   029:237  inserts one naming neither.
+--   both     then insert into delivery_lines, which delivery_lines_are_closed
+--            refuses unconditionally. A shipment has no product list now.
+--
+-- Neither file is edited: they are what production actually ran, and
+-- rewriting an applied migration is a divergence the catalogue cannot show.
+-- Re-running an old migration is already discouraged here — CLAUDE.md
+-- records that doing so is how UAT and production silently diverged once.
+-- If 027 or 029 ever genuinely has to run again, it will fail loudly at its
+-- verify block with the schema already correct, which is the safe direction.
+--
+-- check:rls's own fixture hit the same constraint and WAS fixed, because it
+-- is a live test rather than a historical record: it now names the day and
+-- the half-day, as any real caller must.
+--
 -- ── STEP 0 ──  preflight
 -- ── STEP 1 ──  the shop's three delivery fields
 -- ── STEP 2 ──  the shipment: stages, request, schedule, receipt, cancel

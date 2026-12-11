@@ -91,8 +91,17 @@ async function seed() {
                   values ($1, '${TAG}-BILL', current_date, 1234)`, [TALAT.id])
   await db.query(`insert into stock_counts (branch_id, warehouse_id, count_date, status, notes)
                   values ($1, $2, current_date - 3, 'submitted', '${TAG}')`, [TALAT.id, wh.id])
-  await db.query(`insert into deliveries (branch_id, warehouse_id, reference, status)
-                  values ($1, $2, '${TAG}-DO', 'in_transit')`, [TALAT.id, wh.id])
+  // 130 dropped `delivery_date DEFAULT business_today()` and
+  // `slot DEFAULT 'morning'`, because a REQUESTED shipment must not silently
+  // carry today and morning. This fixture relied on those defaults: it named
+  // neither and got both. It now says which day and which half-day, because
+  // `deliveries_scheduled_has_a_day` requires them of anything past
+  // `requested` — which is the constraint doing its job on the first fixture
+  // that met it.
+  await db.query(`insert into deliveries
+                    (branch_id, warehouse_id, reference, status, delivery_date, slot)
+                  values ($1, $2, '${TAG}-DO', 'in_transit', business_today(), 'morning')`,
+                 [TALAT.id, wh.id])
   const { rows: [adj] } = await db.query(
     `insert into stock_adjustments (product_id, branch_id, warehouse_id, qty_delta, reason, status)
      values ($1,$2,$3,-2,'${TAG} adjustment','pending') returning id`, [prod.id, TALAT.id, wh.id])
@@ -259,13 +268,34 @@ section("the capability matrix, through real sessions")
         file_name: `${TAG}.xlsx` })
       return !error
     }],
-    ["shifts.manage", async (sb) => {
+    ["shifts.manage", async (sb, u) => {
       // An UPDATE filtered to zero rows by RLS returns no error — PostgREST
       // reports success for having changed nothing. Trusting that silence is
       // what made this probe pass for every role on the first run. Read the
       // row back as owner instead and see whether it actually moved.
-      const { rows: [before] } = await db.query(
-        "select id, sort_order from shift_templates order by sort_order limit 1")
+      //
+      // ── AND IT MUST PICK A TEMPLATE THE PERSON CAN REACH ───────────────
+      //
+      // It used to take `order by sort_order limit 1`, which is a
+      // COMPANY-WIDE template with branch_id NULL. The write policy is
+      // `has_capability('shifts.manage') and can_access_branch(branch_id)`,
+      // and can_access_branch(NULL) is FALSE for anyone who does not see
+      // every branch — so a Song Wat supervisor holding shifts.manage was
+      // reported as "granted in the matrix, refused in practice" for
+      // correctly being unable to rewrite a template every shop uses.
+      //
+      // That is the branch scope working, not the capability failing. The
+      // probe now picks a template at the person's OWN branch, so it tests
+      // the thing it names. Measured separately: the same supervisor CAN
+      // insert into work_schedules at their own branch.
+      const branchId = (u?.branchName ?? "") === "Talat Noi" ? TALAT.id
+                     : u?.branchName ? SONG.id : null
+      const { rows: [before] } = branchId
+        ? await db.query(
+            `select id, sort_order from shift_templates
+              where branch_id = $1 order by sort_order limit 1`, [branchId])
+        : await db.query(
+            "select id, sort_order from shift_templates order by sort_order limit 1")
       if (!before) return false
       const target = (before.sort_order ?? 0) + 100
       await sb.from("shift_templates").update({ sort_order: target }).eq("id", before.id)
@@ -428,6 +458,14 @@ section("every table with a branch_id, swept")
     feedback_touchpoints:
       "touchpoint vocabulary — branch_id LINKS to a branch, it does not scope. " +
       "A KA at Song Wat recording a Shopee conversation needs the whole list.",
+    // Decided 2026-12-11: company-wide by design. 084 put it behind
+    // is_known_person() with the other 19 reference tables, and WHEN A SHOP
+    // TRADES is not somebody's figures — it is the calendar the coverage
+    // grid, the to-dos and the reports all read. This check reported it as a
+    // leak for exactly as long as that was deliberate.
+    shop_open_periods:
+      "when a shop trades — the company's calendar, not a branch's data. " +
+      "is_known_person(), with the other reference tables 084 scoped.",
   }
 
   const untested = []
