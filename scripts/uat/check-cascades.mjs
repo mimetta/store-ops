@@ -52,6 +52,22 @@ const UAT_REF = "jgijsurgbciuopicqceo"
 // key: "child.column -> parent". Every one is composition: the child is part
 // of the parent and has no independent meaning.
 const COMPOSITION = {
+  // 130. A shipment's papers — the DOI or SO, the DO, the signed DO, the
+  // photo of a problem. Each one is ABOUT one shipment and means nothing
+  // without it: a signed delivery order with no delivery is not evidence of
+  // anything. Deleting the shipment should take them, exactly as a bill's
+  // payments go with the bill.
+  //
+  // The contrast is in the same table: `branch_id` is RESTRICT, because a
+  // shop is a thing a document REFERS to, not a part of it.
+  //
+  // Note the FILE in storage is not deleted by this — storage.objects has
+  // its own protect_delete trigger and its own lifecycle, which is why the
+  // row carries `file_deleted_at` rather than relying on a cascade.
+  "delivery_documents.delivery_id -> deliveries":
+    "a shipment's papers have no meaning without the shipment; branch_id " +
+    "beside them is RESTRICT because a shop is referred to, not composed of",
+
   // 114/116. A notification is MAIL addressed to one person: it records no
   // work and duplicates nothing. Every subject it points at — the leave
   // request, the drawer count, the delivery — is a row of its own, and 059

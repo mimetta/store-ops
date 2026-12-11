@@ -408,6 +408,8 @@ export type Database = {
           adapos_shop_code: string | null
           closing_time: string | null
           created_at: string | null
+          deliver_to_address: string | null
+          delivery_conditions: string | null
           has_staff: boolean
           id: string
           location: string | null
@@ -415,6 +417,7 @@ export type Database = {
           portal_channel: string | null
           pos_branch_code: string | null
           pos_export: boolean
+          receiving_contact: string | null
           sales_source: string | null
           shop_group_code: string | null
           store_type: string
@@ -424,6 +427,8 @@ export type Database = {
           adapos_shop_code?: string | null
           closing_time?: string | null
           created_at?: string | null
+          deliver_to_address?: string | null
+          delivery_conditions?: string | null
           has_staff: boolean
           id?: string
           location?: string | null
@@ -431,6 +436,7 @@ export type Database = {
           portal_channel?: string | null
           pos_branch_code?: string | null
           pos_export?: boolean
+          receiving_contact?: string | null
           sales_source?: string | null
           shop_group_code?: string | null
           store_type?: string
@@ -440,6 +446,8 @@ export type Database = {
           adapos_shop_code?: string | null
           closing_time?: string | null
           created_at?: string | null
+          deliver_to_address?: string | null
+          delivery_conditions?: string | null
           has_staff?: boolean
           id?: string
           location?: string | null
@@ -447,6 +455,7 @@ export type Database = {
           portal_channel?: string | null
           pos_branch_code?: string | null
           pos_export?: boolean
+          receiving_contact?: string | null
           sales_source?: string | null
           shop_group_code?: string | null
           store_type?: string
@@ -1026,48 +1035,96 @@ export type Database = {
       deliveries: {
         Row: {
           branch_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           created_at: string
           created_by: string | null
-          delivery_date: string
+          date_wanted: string | null
+          deliver_to_address: string | null
+          delivery_conditions: string | null
+          delivery_date: string | null
+          dispatched_at: string | null
+          dispatched_by: string | null
+          exact_time: string | null
           id: string
           notes: string | null
+          receipt_note: string | null
+          receipt_outcome: string | null
           received_at: string | null
           received_by: string | null
+          receiving_contact: string | null
           reference: string
-          slot: string
+          requested_at: string | null
+          requested_by: string | null
+          scheduled_at: string | null
+          scheduled_by: string | null
+          slot: string | null
           status: string
           updated_at: string
-          warehouse_id: string
+          warehouse_id: string | null
         }
         Insert: {
           branch_id: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string
           created_by?: string | null
-          delivery_date?: string
+          date_wanted?: string | null
+          deliver_to_address?: string | null
+          delivery_conditions?: string | null
+          delivery_date?: string | null
+          dispatched_at?: string | null
+          dispatched_by?: string | null
+          exact_time?: string | null
           id?: string
           notes?: string | null
+          receipt_note?: string | null
+          receipt_outcome?: string | null
           received_at?: string | null
           received_by?: string | null
+          receiving_contact?: string | null
           reference: string
-          slot?: string
+          requested_at?: string | null
+          requested_by?: string | null
+          scheduled_at?: string | null
+          scheduled_by?: string | null
+          slot?: string | null
           status?: string
           updated_at?: string
-          warehouse_id: string
+          warehouse_id?: string | null
         }
         Update: {
           branch_id?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string
           created_by?: string | null
-          delivery_date?: string
+          date_wanted?: string | null
+          deliver_to_address?: string | null
+          delivery_conditions?: string | null
+          delivery_date?: string | null
+          dispatched_at?: string | null
+          dispatched_by?: string | null
+          exact_time?: string | null
           id?: string
           notes?: string | null
+          receipt_note?: string | null
+          receipt_outcome?: string | null
           received_at?: string | null
           received_by?: string | null
+          receiving_contact?: string | null
           reference?: string
-          slot?: string
+          requested_at?: string | null
+          requested_by?: string | null
+          scheduled_at?: string | null
+          scheduled_by?: string | null
+          slot?: string | null
           status?: string
           updated_at?: string
-          warehouse_id?: string
+          warehouse_id?: string | null
         }
         Relationships: [
           {
@@ -1083,6 +1140,27 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "daily_entry_status"
             referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "deliveries_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "deliveries_created_by_fkey"
@@ -1106,6 +1184,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "deliveries_dispatched_by_fkey"
+            columns: ["dispatched_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_dispatched_by_fkey"
+            columns: ["dispatched_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_dispatched_by_fkey"
+            columns: ["dispatched_by"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "deliveries_received_by_fkey"
             columns: ["received_by"]
             isOneToOne: false
@@ -1122,6 +1221,48 @@ export type Database = {
           {
             foreignKeyName: "deliveries_received_by_fkey"
             columns: ["received_by"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_scheduled_by_fkey"
+            columns: ["scheduled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_scheduled_by_fkey"
+            columns: ["scheduled_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_scheduled_by_fkey"
+            columns: ["scheduled_by"]
             isOneToOne: false
             referencedRelation: "staff_details_outstanding"
             referencedColumns: ["id"]
@@ -1155,6 +1296,85 @@ export type Database = {
           sort_order?: number
         }
         Relationships: []
+      }
+      delivery_documents: {
+        Row: {
+          branch_id: string
+          byte_size: number | null
+          delivery_id: string
+          file_deleted_at: string | null
+          id: string
+          kind: string
+          storage_path: string
+          uploaded_at: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          branch_id: string
+          byte_size?: number | null
+          delivery_id: string
+          file_deleted_at?: string | null
+          id?: string
+          kind: string
+          storage_path: string
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          branch_id?: string
+          byte_size?: number | null
+          delivery_id?: string
+          file_deleted_at?: string | null
+          id?: string
+          kind?: string
+          storage_path?: string
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_documents_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_documents_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "daily_entry_status"
+            referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "delivery_documents_delivery_id_fkey"
+            columns: ["delivery_id"]
+            isOneToOne: false
+            referencedRelation: "deliveries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_documents_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_documents_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "roster_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_documents_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "staff_details_outstanding"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       delivery_lines: {
         Row: {
@@ -7106,6 +7326,10 @@ export type Database = {
       business_today: { Args: never; Returns: string }
       caller_owns: { Args: { p_rel: unknown }; Returns: boolean }
       can_access_branch: { Args: { target: string }; Returns: boolean }
+      cancel_shipment: {
+        Args: { p_delivery: string; p_reason: string }
+        Returns: undefined
+      }
       cash_report: {
         Args: { p_branch: string; p_buckets?: number; p_period?: string }
         Returns: {
@@ -7125,6 +7349,10 @@ export type Database = {
       }
       check_function_version: {
         Args: { p_function: string; p_migration: string }
+        Returns: undefined
+      }
+      check_in_shipment: {
+        Args: { p_delivery: string; p_note?: string; p_outcome: string }
         Returns: undefined
       }
       commission_attendance: {
@@ -7224,10 +7452,45 @@ export type Database = {
         Args: { p_branch: string }
         Returns: string
       }
+      deliveries_coming: {
+        Args: { p_days?: number }
+        Returns: {
+          branch_id: string
+          branch_name: string
+          delivery_id: string
+          do_path: string
+          exact_time: string
+          note: string
+          on_date: string
+          request_doc_kind: string
+          request_doc_path: string
+          slot: string
+          status: string
+        }[]
+      }
+      delivery_board: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          branch_id: string
+          branch_name: string
+          delivery_id: string
+          documents_ready: boolean
+          exact_time: string
+          group_label: string
+          group_order: number
+          note: string
+          on_date: string
+          reference: string
+          shop_group: string
+          slot: string
+          status: string
+        }[]
+      }
       discard_roster_draft: {
         Args: { p_branch: string; p_month: string }
         Returns: number
       }
+      dispatch_shipment: { Args: { p_delivery: string }; Returns: undefined }
       has_capability: { Args: { cap: string }; Returns: boolean }
       hourly_cost_on: {
         Args: { p_on: string; p_staff: string }
@@ -7472,6 +7735,18 @@ export type Database = {
         Args: { p_days: Json; p_reason: string }
         Returns: string
       }
+      request_shipment: {
+        Args: {
+          p_address?: string
+          p_branch: string
+          p_conditions?: string
+          p_contact?: string
+          p_date_wanted: string
+          p_note?: string
+        }
+        Returns: string
+      }
+      required_request_document: { Args: { p_branch: string }; Returns: string }
       resolve_shortage: {
         Args: { p_note?: string; p_shortage: string }
         Returns: undefined
@@ -7558,6 +7833,15 @@ export type Database = {
           delivery_ref: string
           lines_added: number
         }[]
+      }
+      schedule_shipment: {
+        Args: {
+          p_date: string
+          p_delivery: string
+          p_slot: string
+          p_time?: string
+        }
+        Returns: undefined
       }
       seed_selling_prices_from_sales: {
         Args: never

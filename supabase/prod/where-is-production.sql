@@ -216,6 +216,22 @@ with artefact(seq, migration, kind, what, present) as (values
   -- fact about today's data, not about whether the migration ran.
   -- A LABEL change, which is data — but unlike most data it leaves a
   -- detectable trace, because the label is in a row this query can read.
+  ('131', '131', 'schema', 'the shipment functions',
+    to_regprocedure('public.request_shipment(uuid,date,text,text,text,text)') is not null
+    and to_regprocedure('public.delivery_board(date,date)') is not null
+    and to_regprocedure('public.deliveries_coming(integer)') is not null),
+  ('130', '130', 'schema', 'one shipment, four stages',
+    to_regclass('public.delivery_documents') is not null
+    and exists (select 1 from storage.buckets where id = 'delivery-documents')
+    -- The STAGE is the point: without `requested` in the CHECK the tables
+    -- would exist and no shipment could be asked for.
+    and pg_get_constraintdef((select oid from pg_constraint
+          where conname = 'deliveries_status_check')) like '%requested%'),
+  ('129', '129', 'schema', 'sales is read by the sales capabilities',
+    -- The REMOVAL is the change, so the absence is what is checked.
+    (select count(*) from pg_policy
+      where polrelid = 'public.sales_bills'::regclass and polcmd = 'r'
+        and pg_get_expr(polqual, polrelid) like '%stock.reports%') = 0),
   ('128', '128', 'schema', 'a day with no bill file is no reading',
     pg_get_function_result('public.commission_inputs(date)'::regprocedure)
       like '%days_missing%'
