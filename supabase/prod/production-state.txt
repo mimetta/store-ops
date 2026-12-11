@@ -78,6 +78,6 @@
 126  applied 2026-12-10
 127  applied 2026-12-10
 128  applied 2026-12-10
-129  pending
-130  pending
-131  pending
+129  applied 2026-12-11
+130  applied 2026-12-11
+131  applied 2026-12-11

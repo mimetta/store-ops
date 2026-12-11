@@ -354,7 +354,15 @@ declare
   v_corner uuid;
   v_id     uuid;
   v_n      int;
+  v_before int;
 begin
+  -- Counted BEFORE anything is attempted, so the claim below is about
+  -- PRESERVATION rather than about how many rows this database happens to
+  -- hold. The first version asserted `count > 0` — true on UAT's 22 rows and
+  -- false on production, which has never had a delivery. It reported FAILED
+  -- about a migration that had done nothing wrong, which is the worst kind
+  -- of alarm: one that is indistinguishable from a real one.
+  select count(*) into v_before from public.delivery_lines;
   select b.id into v_owned from public.branches b
    where b.active and b.shop_group_code = 'owned' limit 1;
   select b.id into v_corner from public.branches b
@@ -439,7 +447,15 @@ begin
   end;
 
   select count(*) into v_n from public.delivery_lines;
-  raise notice '% | …and the % existing line(s) are still there', v_n > 0, v_n;
+  if v_before = 0 then
+    -- Three outcomes, not two. "Nothing was lost" is trivially true where
+    -- there was nothing to lose, and saying PASS would dress an untested
+    -- claim as a tested one.
+    raise notice 'INFO    | there were no product lines here to keep, so preservation is untested';
+  else
+    raise notice '% | the % existing line(s) are still there (% now)',
+      v_n = v_before, v_before, v_n;
+  end if;
 
   -- ── the bucket ─────────────────────────────────────────────────────────
   raise notice '% | the documents bucket is PRIVATE',
