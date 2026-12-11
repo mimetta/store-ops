@@ -119,6 +119,7 @@ node scripts/uat/exercise-daily-money.mjs  # keys the day's money, then edits it
 node scripts/uat/exercise-pos-money.mjs    # counts a drawer against real bills
 node scripts/uat/exercise-delivery-photos.mjs  # attaches evidence, and fails it
 node scripts/uat/exercise-receiving-chain.mjs  # KA records, MANAGER reads
+node scripts/uat/exercise-shipment-path.mjs    # one shipment, all four stages, three people
 node scripts/uat/exercise-units-sold-visibility.mjs  # a nav link that depends on the SHOP
 PROD_DB_URL=… npm run check:drift   # where do UAT and production disagree?
 PROD_DB_URL=… npm run what-has-run [NNN|--stale]  # what ran, and which text
