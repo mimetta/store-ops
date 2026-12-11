@@ -40,7 +40,7 @@ export default function SectionClosed({ title, reason }: {
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Link href="/overview" className="btn-secondary">Overview</Link>
-          <Link href="/deliveries" className="btn-primary">Delivery schedule</Link>
+          <Link href="/deliveries" className="btn-primary">Shipments</Link>
         </div>
       </div>
     </div>

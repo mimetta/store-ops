@@ -178,6 +178,12 @@ insert into role_capabilities (role, capability) values
   ('admin','commission.settings'), ('manager','commission.settings'),
 
   ('admin','delivery.schedule'), ('manager','delivery.schedule'), ('logistics','delivery.schedule'),
+  -- 130. Asking for a shipment is not scheduling one: a manager asks,
+  -- logistics places it on a day. Listed HERE as well as in 130 because this
+  -- file DELETEs role_capabilities and re-seeds it — re-applying 004 without
+  -- this line would silently take the request button away from every
+  -- manager, which is the exact failure check:rebuilt-tables exists for.
+  ('admin','delivery.request'), ('manager','delivery.request'),
 
   ('admin','calendar.manage'),   ('manager','calendar.manage'),
   ('people','calendar.manage'),  ('marketing','calendar.manage'),

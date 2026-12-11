@@ -1,38 +1,37 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { readAll } from "@/lib/supabase/read-all"
 import { can } from "@/lib/permissions"
 import { bangkokToday, addDaysISO } from "@/lib/day"
 import type { Profile } from "@/types/database"
-import DiscrepancyQueue from "@/components/DiscrepancyQueue"
-import DeliveriesClient, {
-  type BranchOption, type ProductOption, type DeliveryRow,
-} from "./DeliveriesClient"
+import ShipmentsClient, {
+  type BoardCell, type ComingRow, type WaitingRow, type ShopOption,
+} from "./ShipmentsClient"
 
 /**
- * Delivery schedule — the head of logistics sets the dates.
+ * Shipments — one screen, two jobs, decided by what the viewer holds.
  *
- * ── why this is not /receiving ────────────────────────────────────────────
+ * ── WHY NOT TWO PAGES ─────────────────────────────────────────────────────
  *
- * They are two halves of the same object and two different jobs. /receiving
- * is the KA at the door counting what turned up, and it owns the shortage
- * queue. This decides what will turn up, and when.
+ * (A): "One shipment moves through four stages … Not two features." The old
+ * split was /deliveries for scheduling and /receiving for the door, and the
+ * same object appeared in both under different names. A KA opening this sees
+ * what is coming to their shops; logistics sees every shop on a grid. Same
+ * rows, same stages, same words.
  *
- * /receiving stays under Stock for that reason: a KA receiving a box is doing
- * stock work. This is the scheduling side, and it is the only screen that
- * uses `delivery.schedule` — a capability 004 created, granted to admin,
- * manager and logistics, and which gated nothing at all until now.
+ * ── WHAT DECIDES WHICH ────────────────────────────────────────────────────
  *
- * ── what was missing ──────────────────────────────────────────────────────
- *
- * 027 built everything about receiving a delivery and nothing about creating
- * one. Every `from("deliveries")` in the app was a read. A delivery could
- * only exist if somebody inserted it into the database by hand.
+ * `delivery.schedule` gets the board. Everybody else with `receiving` gets
+ * their own shops. A manager holds both and sees the board, because that is
+ * the fuller view and the request button sits on it.
  */
 
 export const dynamic = "force-dynamic"
 
-export default async function DeliveriesPage() {
+export default async function ShipmentsPage({
+  searchParams,
+}: {
+  searchParams: { from?: string; view?: string }
+}) {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/login")
@@ -41,97 +40,141 @@ export default async function DeliveriesPage() {
     .from("profiles").select("*").eq("id", user.id).single()
   const profile = profileRow as Profile | null
 
-  // `delivery.schedule` OR `receiving`.
-  //
-  // Stage one puts both jobs on this screen: logistics, admin and manager
-  // SET the dates, and a KA opens the same screen for their own branch and
-  // checks the delivery in. A KA holds `receiving`, not `delivery.schedule`
-  // — so the old gate refused them the one screen stage one depends on, and
-  // its hint sent them to the Receiving screen, which Phase 1 CLOSES.
-  //
-  // No capability changed and no policy changed. RLS already scopes the
-  // rows: a KA sees their own branch's deliveries, logistics sees all of
-  // them. What the KA cannot do is SCHEDULE one, and that is enforced where
-  // it belongs — `scheduleDelivery` checks `delivery.schedule` itself, and
-  // 070 refuses it in the database regardless of what the screen offers.
   const canSchedule = can(profile, "delivery.schedule")
-  if (!canSchedule && !can(profile, "receiving")) {
+  const canRequest = can(profile, "delivery.request")
+  const canReceive = can(profile, "receiving")
+
+  if (!canSchedule && !canReceive) {
     return (
-      <div className="empty">
-        <p className="empty-title">You do not have access to the delivery schedule.</p>
-        <p className="empty-hint">
-          Delivery dates are set by the head of logistics, and deliveries are
-          checked in by the shop they arrive at.
-        </p>
+      <div className="p-6">
+        <p className="empty-title">You do not have access to shipments.</p>
       </div>
     )
   }
 
   const today = bangkokToday()
+  const view = searchParams.view === "month" ? "month" : "week"
+  // Monday, so a week column always starts where a week starts.
+  const anchor = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.from ?? "")
+    ? (searchParams.from as string)
+    : today
+  const from = view === "month" ? anchor.slice(0, 8) + "01" : mondayOf(anchor)
+  const to = view === "month"
+    ? addDaysISO(addMonthISO(from), -1)
+    : addDaysISO(from, 6)
 
-  // Only branches that can actually take a delivery. A consignment branch has
-  // no warehouse because the partner holds its stock, so there is nowhere for
-  // one to arrive into — 070 refuses those, and the form should not offer
-  // what the database will reject.
-  const { data: branchRows } = await supabase
-    .from("branches")
-    .select("id, name, warehouses!inner(id, is_default, active, in_scope)")
-    .eq("active", true)
-    .eq("warehouses.is_default", true)
-    .eq("warehouses.active", true)
-    .eq("warehouses.in_scope", true)
-    .order("name")
+  let board: BoardCell[] = []
+  let waiting: WaitingRow[] = []
+  let shops: ShopOption[] = []
+  let coming: ComingRow[] = []
 
-  const [productRows, { data: deliveryRows }] = await Promise.all([
-    // rows: paged — every finished good, for the picker.
-    readAll((from, to) => supabase.from("products")
-      .select("id, sku, name, unit").eq("active", true).eq("type", "fg")
-      .order("name").range(from, to)),
-    supabase.from("deliveries")
-      // delivery_photos(count) rather than a second query: a manager's list
-      // of 14 days is one round trip either way, and a count is all the
-      // screen needs to say "no photo attached". 082.
-      .select(`id, reference, delivery_date, slot, status, notes, branch_id,
-               branches(name), delivery_lines(count), delivery_photos(count)`)
-      .gte("delivery_date", addDaysISO(today, -14))
-      .order("delivery_date", { ascending: true }),
-  ])
+  if (canSchedule) {
+    // rows: bounded — shops x days, and delivery_board refuses over 62 days.
+    const { data } = await supabase.rpc("delivery_board", { p_from: from, p_to: to })
+    board = ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+      branchId: r.branch_id as string,
+      branch: r.branch_name as string,
+      group: (r.group_label as string) ?? "Other",
+      groupOrder: Number(r.group_order ?? 99),
+      date: r.on_date as string,
+      deliveryId: (r.delivery_id as string) ?? null,
+      reference: (r.reference as string) ?? null,
+      status: (r.status as string) ?? null,
+      slot: (r.slot as string) ?? null,
+      exactTime: (r.exact_time as string) ?? null,
+      note: (r.note as string) ?? null,
+      documentsReady: !!r.documents_ready,
+    }))
 
-  const branches = ((branchRows ?? []) as { id: string; name: string }[])
-    .map((b) => ({ id: b.id, name: b.name })) as BranchOption[]
+    // "Waiting to schedule" is simply the requested ones. Not a separate
+    // table and not a flag: the stage already says it.
+    // rows: bounded — a shop cannot have many outstanding requests at once,
+    // and this is capped to keep a runaway list from becoming the page.
+    const { data: w } = await supabase
+      .from("deliveries")
+      .select("id, branch_id, reference, date_wanted, notes, requested_at, branches(name)")
+      .eq("status", "requested")
+      .order("date_wanted", { ascending: true })
+      .limit(200)
+    waiting = ((w ?? []) as Record<string, unknown>[]).map((r) => ({
+      id: r.id as string,
+      branchId: r.branch_id as string,
+      branch: ((r.branches as { name?: string } | null)?.name) ?? "—",
+      reference: r.reference as string,
+      dateWanted: (r.date_wanted as string) ?? null,
+      note: (r.note ?? r.notes) as string | null,
+    }))
+  }
 
-  const deliveries = ((deliveryRows ?? []) as unknown as {
-    id: string; reference: string; delivery_date: string; slot: string
-    status: string; notes: string | null; branch_id: string
-    branches: { name: string } | { name: string }[] | null
-    delivery_lines: { count: number }[] | null
-    delivery_photos: { count: number }[] | null
-  }[]).map((d) => ({
-    id: d.id,
-    reference: d.reference,
-    date: d.delivery_date,
-    slot: d.slot,
-    status: d.status,
-    notes: d.notes,
-    branch: (Array.isArray(d.branches) ? d.branches[0] : d.branches)?.name ?? "—",
-    lineCount: d.delivery_lines?.[0]?.count ?? 0,
-    photoCount: d.delivery_photos?.[0]?.count ?? 0,
-  })) as DeliveryRow[]
+  if (canRequest) {
+    // Answer 1: ANY shop. No my_keyin_shops here — that list is "shops you
+    // key for", and a manager may order a shipment to a shop they have never
+    // stood in. rows: bounded — thirteen shops.
+    const { data: b } = await supabase
+      .from("branches")
+      .select("id, name, shop_group_code, deliver_to_address, receiving_contact, delivery_conditions")
+      .eq("active", true)
+      // store-type: own_store, consignment and popup all take shipments;
+      // only office does not, excluded by NEGATION so a new type is offered
+      // rather than silently dropped.
+      .neq("store_type", "office")
+      .order("name")
+    shops = ((b ?? []) as Record<string, unknown>[]).map((r) => ({
+      id: r.id as string,
+      name: r.name as string,
+      // B: the document type follows the shop, and the shop GROUP is what
+      // carries it. Derived, never typed.
+      requires: r.shop_group_code === "owned" ? "doi" : "so",
+      address: (r.deliver_to_address as string) ?? "",
+      contact: (r.receiving_contact as string) ?? "",
+      conditions: (r.delivery_conditions as string) ?? "",
+    }))
+  }
+
+  if (!canSchedule) {
+    // E: "Coming to your shops", next 7 days, across all their shops.
+    // rows: bounded — 7 days across the shops one person works at.
+    const { data } = await supabase.rpc("deliveries_coming", { p_days: 7 })
+    coming = ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+      id: r.delivery_id as string,
+      branchId: r.branch_id as string,
+      branch: r.branch_name as string,
+      date: r.on_date as string,
+      slot: (r.slot as string) ?? null,
+      exactTime: (r.exact_time as string) ?? null,
+      status: r.status as string,
+      note: (r.note as string) ?? null,
+      requestDocKind: (r.request_doc_kind as string) ?? null,
+      requestDocPath: (r.request_doc_path as string) ?? null,
+      doPath: (r.do_path as string) ?? null,
+    }))
+  }
 
   return (
-    <div className="p-4 md:p-6 max-w-5xl mx-auto">
-      <DeliveriesClient
-        canSchedule={canSchedule}
-        today={today}
-        branches={branches}
-        products={(productRows ?? []) as ProductOption[]}
-        deliveries={deliveries}
-      />
-      {/* Moved here from /receiving, which Phase 1 closes. Without this a
-          shortage a KA records at the door reaches nobody — the row is
-          written and no open screen lists it, which looks from every side
-          like nothing happened. */}
-      <DiscrepancyQueue />
-    </div>
+    <ShipmentsClient
+      canSchedule={canSchedule}
+      canRequest={canRequest}
+      view={view}
+      from={from}
+      to={to}
+      today={today}
+      board={board}
+      waiting={waiting}
+      shops={shops}
+      coming={coming}
+    />
   )
+}
+
+/** Monday of the week a date falls in. Weeks start Monday here, as 118 set. */
+function mondayOf(iso: string): string {
+  const d = new Date(iso + "T00:00:00Z")
+  const dow = (d.getUTCDay() + 6) % 7
+  return addDaysISO(iso, -dow)
+}
+
+function addMonthISO(iso: string): string {
+  const d = new Date(iso + "T00:00:00Z")
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))
+    .toISOString().slice(0, 10)
 }

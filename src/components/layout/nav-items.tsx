@@ -180,14 +180,14 @@ const CUSTOMER_ITEMS: NavItem[] = [
 ]
 
 /**
- * Warehouse & Logistic — closed except Delivery schedule.
+ * Warehouse & Logistic — closed except Shipments.
  *
  * `closed` greys the entry, adds a lock and a "Not open yet" tag;
  * `lib/closed-sections.ts` is what actually refuses. Colour alone was not
  * enough to read as unavailable, so it is three signals rather than one.
  */
 const WAREHOUSE_ITEMS: NavItem[] = [
-  { label: "Delivery schedule",    href: "/deliveries",   icon: <Icon d={TRUCK_ICON} />,  needs: ["delivery.schedule", "receiving"] },
+  { label: "Shipments",            href: "/deliveries",   icon: <Icon d={TRUCK_ICON} />,  needs: ["delivery.schedule", "receiving"] },
   { label: "Receive",              href: "/receiving",    icon: <Icon d={RECEIVE_ICON} />, needs: ["receiving", "delivery.schedule"], closed: true },
   { label: "Transfer",             href: "/transfers",    icon: <Icon d={TRANSFER_ICON} />, needs: ["transfers"], closed: true },
   { label: "Adjustment",           href: "/adjustments",  icon: <Icon d={ADJUST_ICON} />, needs: ["stock.adjustment.approve"], closed: true },

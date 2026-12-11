@@ -81,6 +81,10 @@ export const CAPABILITIES = [
   "payout.view",
   "commission.settings",
   "delivery.schedule",
+  // 130. Asking for a shipment is not the same as scheduling one: a manager
+  // asks, logistics places it on a day. Kept separate so the board stays
+  // logistics' screen while the request button is the manager's.
+  "delivery.request",
   "calendar.view",
   "calendar.manage",
   "acccloud.sync",
@@ -148,6 +152,7 @@ const CAPABILITY_ROLES: Record<Capability, readonly Role[]> = {
   "commission.settings":      ["admin", "manager"],
 
   "delivery.schedule":        ["admin", "manager", "logistics"],
+  "delivery.request":         ["admin", "manager"],
   // Everyone. A KA needs to see the public holidays that decide whether
   // their overtime pays double; a supervisor needs the shop's events. 079.
   "calendar.view":            ["admin", "manager", "supervisor", "ka", "logistics", "people", "marketing"],

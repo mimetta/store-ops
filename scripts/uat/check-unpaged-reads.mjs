@@ -248,6 +248,18 @@ const RPC = {
   my_keyin_shops: "one row per shop the person works at — 13 shops exist in total",
   remove_pos_money_record: "void — removes one row and logs it",
   log_activity: "scalar — the uuid of the one row it wrote",
+  // 131. Shops x days, and the function REFUSES a range over 62 days — so
+  // the ceiling is 13 shops x 62 = 806, under the cap and bounded in SQL
+  // rather than by whoever calls it.
+  delivery_board: "one row per shop x day — 62 days max, refused beyond",
+  // 7 days across the shops ONE person works at, and refused beyond 31.
+  deliveries_coming: "one row per shipment to this person's shops — 31 days max",
+  request_shipment: "scalar — the uuid of the shipment it made",
+  schedule_shipment: "void",
+  dispatch_shipment: "void",
+  check_in_shipment: "void",
+  cancel_shipment: "void",
+  required_request_document: "scalar — 'doi' or 'so'",
 
   // ── 118: a key-in page's own figures ─────────────────────────────────
   //
